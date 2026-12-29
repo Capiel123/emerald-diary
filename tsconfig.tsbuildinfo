@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/journalcomposer.tsx","./src/data/prompts.ts","./src/lib/chime.ts","./src/lib/storage.ts","./src/views/habitsview.tsx","./src/views/homeview.tsx","./src/views/journalview.tsx","./src/views/meditateview.tsx"],"version":"5.8.3"}
