@@ -1266,113 +1266,233 @@ input:focus-visible {
   cursor: pointer;
 }
 
-/* 2.5D Emerald Cavern Roadmap (Dedicated Journey Tab) */
-.roadmap-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+/* Full-bleed Journey mode overrides */
+.app-shell--journey {
+  max-width: 100%;
+  padding: 0;
+  overflow-x: clip;
+  background: #020807;
 }
 
-.roadmap-header {
+.top-bar--floating {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  margin-bottom: 0;
+  padding: max(env(safe-area-inset-top), 14px) 18px 18px;
+  background: linear-gradient(
+    180deg,
+    rgba(2, 10, 9, 0.72) 0%,
+    rgba(2, 10, 9, 0.24) 68%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.top-bar--floating > * {
+  pointer-events: auto;
+}
+
+/* Full-bleed 4-layer Parallax Vertical Progression Map */
+.cavern-world {
+  position: relative;
+  width: 100vw;
+  min-height: 100dvh;
+  overflow: clip;
+}
+
+.cavern-layer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: 100vw;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.cavern-layer--bg {
+  top: -12vh;
+  height: 155vh;
+  z-index: 0;
+}
+
+.cavern-layer--mid {
+  top: -10vh;
+  height: 195vh;
+  z-index: 1;
+}
+
+.cavern-layer--fg {
+  top: -8vh;
+  height: 280vh;
+  z-index: 3;
+}
+
+.cavern-bg-svg,
+.cavern-mid-svg,
+.cavern-fg-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Main 1.0x scroll layer */
+.cavern-trail-shell {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding-top: calc(max(env(safe-area-inset-top), 14px) + 58px);
+  padding-bottom: calc(var(--dock-height) + max(env(safe-area-inset-bottom), 14px) + 34px);
+}
+
+/* Floating translucent scene header */
+.cavern-floating-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 2px;
+  padding: 6px 20px 10px;
 }
 
-.roadmap-tally {
+.cavern-eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(167, 243, 208, 0.78);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+}
+
+.cavern-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.55rem, 5.2vw, 1.9rem);
+  font-weight: 600;
+  line-height: 1.08;
+  color: #ecfdf5;
+  text-shadow: 0 2px 18px rgba(2, 12, 10, 0.85);
+}
+
+.cavern-tally {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   gap: 5px;
+  margin-top: 6px;
   padding: 5px 11px;
   border-radius: var(--radius-pill);
   font-size: 0.78rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--aqua-300);
-  background: rgba(7, 27, 22, 0.88);
-  border: 1px solid rgba(94, 234, 212, 0.28);
+  color: #ecfdf5;
+  background: rgba(5, 22, 18, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   white-space: nowrap;
 }
 
-.roadmap-frame {
+.cavern-tally > svg {
+  flex-shrink: 0;
+}
+
+/* Scrollable vertical trail */
+.cavern-trail {
   position: relative;
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  border: 1px solid rgba(94, 234, 212, 0.24);
-  background: #04100d;
-  box-shadow:
-    0 24px 48px -20px rgba(0, 0, 0, 0.88),
-    inset 0 1px 0 rgba(167, 243, 208, 0.14);
-}
-
-.roadmap-stage-3d {
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-  transform: perspective(1000px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: transform 0.22s ease-out;
-  will-change: transform;
-}
-
-.roadmap-svg {
-  display: block;
   width: 100%;
-  height: auto;
-  user-select: none;
+  height: 1280px;
 }
 
-.roadmap-node {
+.cavern-vein-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cavern-vein-progress {
+  transition: stroke-dashoffset 1s var(--ease-calm);
+}
+
+/* Interactive crystal nodes positioned directly on the Bezier vein */
+.cavern-station {
+  position: absolute;
+  transform: translate3d(-50%, -50%, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 0;
   cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-calm);
+  z-index: 2;
+  transition: transform var(--dur-fast) var(--ease-calm);
 }
 
-.roadmap-node:focus-visible {
+.cavern-station:active {
+  transform: translate3d(-50%, -50%, 0) scale(0.95);
+}
+
+.cavern-station:focus-visible {
   outline: none;
 }
 
-.roadmap-node:hover {
-  opacity: 0.96;
+.cavern-station:focus-visible .cavern-label {
+  border-color: rgba(236, 253, 245, 0.65);
 }
 
-.roadmap-pulse {
-  animation: emeraldNodePulse 3.6s ease-in-out infinite;
+.cavern-station__gem-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.cavern-gem {
+  display: block;
+  overflow: visible;
+}
+
+.cavern-gem--locked {
+  opacity: 0.72;
+}
+
+.cavern-gem--current {
+  opacity: 1;
+}
+
+.cavern-gem--unlocked {
+  opacity: 1;
+}
+
+.cavern-current-halo {
+  animation: cavernHaloPulse 3.6s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
 
-@keyframes emeraldNodePulse {
+@keyframes cavernHaloPulse {
   0%, 100% {
-    opacity: 0.35;
-    transform: scale(0.95);
+    opacity: 0.28;
+    transform: scale(0.92);
   }
   50% {
-    opacity: 0.8;
-    transform: scale(1.12);
+    opacity: 0.76;
+    transform: scale(1.16);
   }
 }
 
-.roadmap-motes {
-  animation: emeraldMotesFloat 7.5s ease-in-out infinite;
+.cavern-gem-hover {
+  animation: cavernGemHover 4.8s ease-in-out infinite;
 }
 
-@keyframes emeraldMotesFloat {
-  0%, 100% {
-    transform: translateY(0px);
-    opacity: 0.8;
-  }
-  50% {
-    transform: translateY(-7px);
-    opacity: 1;
-  }
-}
-
-.roadmap-float {
-  animation: emeraldCrystalFloat 5.2s ease-in-out infinite;
-}
-
-@keyframes emeraldCrystalFloat {
+@keyframes cavernGemHover {
   0%, 100% {
     transform: translateY(0px);
   }
@@ -1381,97 +1501,143 @@ input:focus-visible {
   }
 }
 
-.roadmap-astrolabe {
-  animation: emeraldSpin 34s linear infinite;
-}
-
-.roadmap-lantern-sway {
-  animation: emeraldLanternSway 6.2s ease-in-out infinite;
-}
-
-@keyframes emeraldLanternSway {
-  0%, 100% {
-    transform: rotate(-1.6deg);
-  }
-  50% {
-    transform: rotate(1.6deg);
-  }
-}
-
-.roadmap-ripple {
-  animation: emeraldRipple 4.8s ease-in-out infinite;
-}
-
-@keyframes emeraldRipple {
-  0%, 100% {
-    opacity: 0.4;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-.roadmap-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 11px 16px;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  background: rgba(6, 22, 18, 0.94);
-  border-top: 1px solid rgba(94, 234, 212, 0.14);
-}
-
-.roadmap-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.roadmap-step-chips {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-.roadmap-chip {
-  height: 32px;
-  min-width: 0;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-serif);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: rgba(8, 26, 21, 0.78);
-  border: 1px solid rgba(111, 149, 135, 0.18);
-  transition: all var(--dur-fast) var(--ease-calm);
-}
-
-.roadmap-chip--unlocked {
-  color: var(--emerald-300);
-  border-color: rgba(52, 211, 153, 0.34);
-  background: rgba(16, 185, 129, 0.12);
-}
-
-.roadmap-chip--active {
-  color: var(--text-primary);
-  border-color: var(--aqua-300);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(56, 189, 248, 0.22));
-  box-shadow: 0 0 14px -6px rgba(94, 234, 212, 0.55);
-}
-
-.roadmap-detail {
-  padding: 18px;
+/* Floating translucent label next to each crystal (zero heavy dark boxes) */
+.cavern-label {
+  position: absolute;
+  top: 50%;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(4, 18, 15, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.72);
 }
 
+.cavern-label--right {
+  left: calc(100% + 6px);
+  transform: translate3d(0, -50%, 0);
+  text-align: left;
+  align-items: flex-start;
+}
+
+.cavern-label--left {
+  right: calc(100% + 6px);
+  transform: translate3d(0, -50%, 0);
+  text-align: right;
+  align-items: flex-end;
+}
+
+.cavern-label--center {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  text-align: center;
+  align-items: center;
+}
+
+.cavern-station--unlocked .cavern-label {
+  border-color: rgba(94, 234, 212, 0.24);
+  background: rgba(6, 26, 22, 0.42);
+}
+
+.cavern-station--current .cavern-label {
+  border-color: rgba(125, 211, 252, 0.32);
+  background: rgba(6, 26, 26, 0.48);
+}
+
+.cavern-label__title {
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.12;
+  color: rgba(236, 253, 245, 0.94);
+}
+
+.cavern-station--locked .cavern-label__title {
+  color: rgba(190, 214, 206, 0.68);
+}
+
+.cavern-label__meta {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(167, 243, 208, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.cavern-station--locked .cavern-label__meta {
+  color: rgba(135, 165, 156, 0.6);
+}
+
+.cavern-label__progress {
+  width: 100%;
+  height: 2.5px;
+  margin-top: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.cavern-label__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #34d399, #7dd3fc);
+}
+
+/* Quiet floating total pill at base of trail */
+.cavern-footer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px auto 0;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(209, 250, 229, 0.82);
+  background: rgba(4, 18, 15, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.cavern-footer-pill > svg {
+  flex-shrink: 0;
+}
+
+/* Foreground bioluminescent spores (transform + opacity only) */
+.cavern-spore {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.55;
+  will-change: transform, opacity;
+  animation: cavernSporeDrift 12s ease-in-out infinite;
+}
+
+@keyframes cavernSporeDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(6px, -22px, 0);
+    opacity: 0.82;
+  }
+}
+
+/* Station Notebook sheet content */
 .roadmap-lore {
   margin: 0;
   font-family: var(--font-serif);
@@ -1533,36 +1699,16 @@ input:focus-visible {
   transition: width var(--dur-base) var(--ease-calm);
 }
 
-.journey-footnote {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  padding: 2px 6px 6px;
-}
-
-.journey-footnote strong {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .roadmap-pulse,
-  .roadmap-motes,
-  .roadmap-float,
-  .roadmap-astrolabe,
-  .roadmap-lantern-sway,
-  .roadmap-ripple,
+  .cavern-current-halo,
+  .cavern-gem-hover,
+  .cavern-spore,
   .spin-slow {
     animation: none !important;
   }
 
-  .roadmap-stage-3d {
+  .cavern-layer {
     transform: none !important;
-    transition: none !important;
   }
 }
 

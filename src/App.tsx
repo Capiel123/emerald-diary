@@ -217,15 +217,17 @@ export default function App() {
     }
   };
 
+  const isJourney = tab === 'journey';
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isJourney ? 'app-shell--journey' : ''}`}>
       {toast && (
         <div className="toast" role="status" aria-live="polite">
           {toast}
         </div>
       )}
 
-      <header className="top-bar">
+      <header className={`top-bar ${isJourney ? 'top-bar--floating' : ''}`}>
         <div className="brand-mark">
           <div className="brand-gem" aria-hidden="true">
             <img
