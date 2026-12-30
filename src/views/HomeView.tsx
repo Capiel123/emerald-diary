@@ -141,7 +141,7 @@ export default function HomeView({
             onClick={onOpenHabits}
             style={{ padding: '6px 10px' }}
           >
-            <span>Jornada</span>
+            <span>Ritmo</span>
             <ChevronRight size={14} />
           </button>
         </div>

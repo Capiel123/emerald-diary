@@ -14,7 +14,6 @@ import {
   X,
   Mic,
   MicOff,
-  Music,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -320,9 +319,9 @@ export default function MeditateView({
   };
 
   const modeIcon = (id: MeditationModeId) => {
-    if (id === 'body-scan') return <ScanEye size={16} />;
-    if (id === 'respiracao') return <Wind size={16} />;
-    return <Sparkles size={16} />;
+    if (id === 'body-scan') return <ScanEye size={15} />;
+    if (id === 'respiracao') return <Wind size={15} />;
+    return <Sparkles size={15} />;
   };
 
   const ringRadius = 110;
@@ -337,29 +336,46 @@ export default function MeditateView({
         : 0.94;
 
   return (
-    <div className="view-enter">
-      <section className="row-between" style={{ alignItems: 'flex-start' }}>
-        <div>
-          <p className="eyebrow" style={{ color: 'var(--calm-300)' }}>
-            Pausa consciente
-          </p>
-          <h1 className="display-title">Meditar.</h1>
-        </div>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={settings.chimeEnabled ? 'Silenciar sino' : 'Ativar sino'}
-          onClick={() => onUpdateSettings({ chimeEnabled: !settings.chimeEnabled })}
-        >
-          {settings.chimeEnabled ? (
-            <Volume2 size={18} color="#7dd3fc" />
-          ) : (
-            <VolumeX size={18} color="#6f9587" />
+    <div className="view-enter view-enter--compact">
+      <section className="meditate-header">
+        <h1 className="display-title meditate-title">Meditar.</h1>
+        <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+          {mode !== 'silencio' && (
+            <button
+              type="button"
+              className={`icon-btn icon-btn--sm ${settings.voiceEnabled ? 'icon-btn--active' : ''}`}
+              aria-label={settings.voiceEnabled ? 'Desativar voz guiada' : 'Ativar voz guiada'}
+              title={settings.voiceEnabled ? 'Voz guiada ligada' : 'Modo olhos abertos'}
+              onClick={() => {
+                const next = !settings.voiceEnabled;
+                if (!next) voiceGuide.stop();
+                onUpdateSettings({ voiceEnabled: next });
+              }}
+            >
+              {settings.voiceEnabled ? (
+                <Mic size={16} color="#5eead4" />
+              ) : (
+                <MicOff size={16} color="#6f9587" />
+              )}
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            className={`icon-btn icon-btn--sm ${settings.chimeEnabled ? 'icon-btn--active' : ''}`}
+            aria-label={settings.chimeEnabled ? 'Silenciar sino' : 'Ativar sino'}
+            title={settings.chimeEnabled ? 'Sino suave ligado' : 'Sino silenciado'}
+            onClick={() => onUpdateSettings({ chimeEnabled: !settings.chimeEnabled })}
+          >
+            {settings.chimeEnabled ? (
+              <Volume2 size={16} color="#7dd3fc" />
+            ) : (
+              <VolumeX size={16} color="#6f9587" />
+            )}
+          </button>
+        </div>
       </section>
 
-      <div className="pill-row" role="tablist" aria-label="Modos de meditação">
+      <div className="mode-segment" role="tablist" aria-label="Modos de meditação">
         {MEDITATION_MODES.map((m) => (
           <button
             key={m.id}
@@ -367,7 +383,7 @@ export default function MeditateView({
             role="tab"
             aria-selected={mode === m.id}
             disabled={status === 'running' || status === 'paused'}
-            className={`pill ${mode === m.id ? 'pill--calm-active' : ''}`}
+            className={`mode-segment__btn ${mode === m.id ? 'mode-segment__btn--active' : ''}`}
             style={{
               opacity: (status === 'running' || status === 'paused') && mode !== m.id ? 0.45 : 1,
             }}
@@ -379,58 +395,35 @@ export default function MeditateView({
         ))}
       </div>
 
-      <div className="pill-row" aria-label="Controles de áudio da meditação">
-        {mode !== 'silencio' && (
-          <button
-            type="button"
-            className={`pill ${settings.voiceEnabled ? 'pill--calm-active' : ''}`}
-            onClick={() => {
-              const next = !settings.voiceEnabled;
-              if (!next) voiceGuide.stop();
-              onUpdateSettings({ voiceEnabled: next });
-            }}
-          >
-            {settings.voiceEnabled ? <Mic size={14} /> : <MicOff size={14} />}
-            <span>{settings.voiceEnabled ? 'Voz guiada' : 'Olhos abertos'}</span>
-          </button>
+      <section className="glass-card glass-card--calm meditation-stage">
+        {status === 'idle' && mode === 'respiracao' && (
+          <div className="pill-group" role="group" aria-label="Ritmo da respiração">
+            {BREATH_PATTERNS.map((pattern) => (
+              <button
+                key={pattern.id}
+                type="button"
+                className={`pill pill--compact ${breathPatternId === pattern.id ? 'pill--calm-active' : ''}`}
+                onClick={() => {
+                  setBreathPatternId(pattern.id);
+                  onUpdateSettings({ preferredBreathPattern: pattern.id });
+                }}
+              >
+                <span>{pattern.name}</span>
+                <span style={{ opacity: 0.72 }}>{pattern.ratio}</span>
+              </button>
+            ))}
+          </div>
         )}
 
-        <button
-          type="button"
-          className={`pill ${
-            settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio'
-              ? 'pill--active'
-              : ''
-          }`}
-          onClick={() => {
-            const nextEnabled = !settings.soundscapeEnabled;
-            onUpdateSettings({
-              soundscapeEnabled: nextEnabled,
-              soundscapePreset:
-                nextEnabled && settings.soundscapePreset === 'silencio'
-                  ? 'caverna'
-                  : settings.soundscapePreset,
-            });
-          }}
-        >
-          <Music size={14} />
-          <span>
-            {settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio'
-              ? settings.soundscapePreset === 'chuva'
-                ? 'Chuva na mata'
-                : 'Caverna'
-              : 'Sem trilha'}
-          </span>
-        </button>
-      </div>
-
-      <section className="glass-card glass-card--calm meditation-stage">
-        <div>
-          <h2 className="section-title">{activeMode.name}</h2>
-          <p className="micro-copy" style={{ marginTop: 4, maxWidth: 320 }}>
-            {activeMode.description}
+        {status === 'idle' && mode !== 'respiracao' && (
+          <p className="meditate-hint">
+            {mode === 'body-scan'
+              ? settings.voiceEnabled
+                ? 'Escaneamento guiado · voz ligada'
+                : 'Escaneamento visual · olhos abertos'
+              : 'Silêncio livre com sino suave'}
           </p>
-        </div>
+        )}
 
         <div className="orb-wrap">
           <div
@@ -492,8 +485,8 @@ export default function MeditateView({
           </div>
         </div>
 
-        {/* Active Cue Card */}
-        {status !== 'completed' && mode === 'body-scan' && (
+        {/* Active Cue Card — only during running or paused session */}
+        {(status === 'running' || status === 'paused') && mode === 'body-scan' && (
           <div className="cue-card">
             <div className="cue-card__step">
               Etapa {bodyScanCueIndex + 1}/{BODY_SCAN_CUES.length} ·{' '}
@@ -505,82 +498,59 @@ export default function MeditateView({
           </div>
         )}
 
-        {status !== 'completed' && mode === 'respiracao' && (
-          <div className="stack-sm" style={{ width: '100%', alignItems: 'center' }}>
-            {status === 'idle' ? (
-              <div className="pill-row">
-                {BREATH_PATTERNS.map((pattern) => (
-                  <button
-                    key={pattern.id}
-                    type="button"
-                    className={`pill ${breathPatternId === pattern.id ? 'pill--calm-active' : ''}`}
-                    onClick={() => {
-                      setBreathPatternId(pattern.id);
-                      onUpdateSettings({ preferredBreathPattern: pattern.id });
-                    }}
-                  >
-                    <span>{pattern.name}</span>
-                    <span style={{ opacity: 0.72 }}>{pattern.ratio}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="cue-card">
-                <div className="cue-card__step">
-                  Ritmo {activeBreath.name} ({activeBreath.ratio})
-                </div>
-                <p className="cue-card__text">{activeBreath.description}</p>
-              </div>
-            )}
+        {(status === 'running' || status === 'paused') && mode === 'respiracao' && (
+          <div className="cue-card">
+            <div className="cue-card__step">
+              Ritmo {activeBreath.name} ({activeBreath.ratio})
+            </div>
+            <p className="cue-card__text">{activeBreath.description}</p>
           </div>
         )}
 
-        {/* Idle duration configurator */}
+        {/* Idle duration presets + Play row */}
         {status === 'idle' && (
-          <div className="stack-sm" style={{ width: '100%', alignItems: 'center' }}>
-            <div className="pill-row" style={{ justifyContent: 'center' }}>
+          <div className="stack-sm" style={{ width: '100%', alignItems: 'center', gap: 12 }}>
+            <div className="pill-group" role="group" aria-label="Durações rápidas">
               {activeMode.presets.map((preset) => (
                 <button
                   key={preset}
                   type="button"
-                  className={`pill ${minutes === preset ? 'pill--calm-active' : ''}`}
+                  className={`pill pill--compact ${minutes === preset ? 'pill--calm-active' : ''}`}
                   onClick={() => handleSelectMinutes(preset)}
                 >
-                  {preset} min
+                  {preset}m
                 </button>
               ))}
             </div>
 
-            <div className="duration-stepper" aria-label="Ajustar minutos">
+            <div className="meditate-cta-row">
               <button
                 type="button"
-                className="stepper-btn"
+                className="stepper-btn stepper-btn--lg"
                 aria-label="Diminuir 1 minuto"
                 onClick={() => handleSelectMinutes(minutes - 1)}
               >
-                <Minus size={16} />
+                <Minus size={17} />
               </button>
-              <span style={{ minWidth: 68, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                {minutes} min
-              </span>
               <button
                 type="button"
-                className="stepper-btn"
+                className="btn btn--calm"
+                style={{ flex: 1, minWidth: 0 }}
+                onClick={handleStart}
+              >
+                <Play size={17} fill="currentColor" />
+                <span>Começar pausa</span>
+              </button>
+              <button
+                type="button"
+                className="stepper-btn stepper-btn--lg"
                 aria-label="Aumentar 1 minuto"
                 onClick={() => handleSelectMinutes(minutes + 1)}
               >
-                <Plus size={16} />
+                <Plus size={17} />
               </button>
             </div>
           </div>
-        )}
-
-        {/* Controls */}
-        {status === 'idle' && (
-          <button type="button" className="btn btn--calm btn--full" onClick={handleStart}>
-            <Play size={18} fill="currentColor" />
-            <span>Começar pausa</span>
-          </button>
         )}
 
         {status === 'running' && (
@@ -654,10 +624,10 @@ export default function MeditateView({
       {status === 'idle' && (
         <button
           type="button"
-          className="btn btn--ghost btn--full"
+          className="text-link-btn"
           onClick={() => setManualOpen(true)}
         >
-          <span>Registrar meditação feita fora do app</span>
+          Registrar meditação feita fora do app
         </button>
       )}
 
@@ -689,7 +659,7 @@ export default function MeditateView({
               </button>
             </div>
 
-            <div className="pill-row">
+            <div className="pill-group pill-group--left">
               {MEDITATION_MODES.map((m) => (
                 <button
                   key={m.id}

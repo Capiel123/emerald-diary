@@ -11,7 +11,6 @@ import {
   formatTime,
   toLocalDateKey,
 } from '../lib/storage';
-import EmeraldRoadmap from '../components/EmeraldRoadmap';
 
 interface HabitsViewProps {
   entries: JournalEntry[];
@@ -121,14 +120,12 @@ export default function HabitsView({
   return (
     <div className="view-enter">
       <section>
-        <p className="eyebrow">Ritmo gentil</p>
-        <h1 className="display-title">Sua jornada.</h1>
+        <p className="eyebrow">Calendário & histórico</p>
+        <h1 className="display-title">Seu ritmo.</h1>
         <p className="muted-copy" style={{ marginTop: 4 }}>
-          Cada pausa ilumina um mineral na caverna — sem pressa e sem culpa.
+          Cada dia cuidado ilumina uma pedra — sem pressa de preencher tudo.
         </p>
       </section>
-
-      <EmeraldRoadmap meditations={meditations} entries={entries} />
 
       <section className="stats-grid">
         <div className="stat-card">

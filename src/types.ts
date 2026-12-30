@@ -6,7 +6,7 @@ export type MeditationModeId = 'body-scan' | 'respiracao' | 'silencio';
 
 export type BreathPatternId = 'quadrada' | 'relaxante';
 
-export type TabId = 'home' | 'journal' | 'meditate' | 'habits';
+export type TabId = 'home' | 'journal' | 'meditate' | 'journey' | 'habits';
 
 export interface MoodOption {
   id: MoodId;
@@ -44,7 +44,7 @@ export interface MeditationSession {
   manual?: boolean;
 }
 
-export type SoundscapePresetId = 'silencio' | 'caverna' | 'chuva';
+export type SoundscapePresetId = 'silencio' | 'caverna' | 'chuva' | 'marrom';
 
 export interface AppSettings {
   chimeEnabled: boolean;

@@ -65,6 +65,19 @@ export function createId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+const VALID_SOUNDSCAPES = new Set(['silencio', 'caverna', 'chuva', 'marrom']);
+
+function normalizeSettings(partial?: Partial<AppData['settings']>): AppData['settings'] {
+  const merged = {
+    ...DEFAULT_DATA.settings,
+    ...(partial ?? {}),
+  };
+  if (!VALID_SOUNDSCAPES.has(merged.soundscapePreset)) {
+    merged.soundscapePreset = 'caverna';
+  }
+  return merged;
+}
+
 export function loadAppData(): AppData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -74,10 +87,7 @@ export function loadAppData(): AppData {
       version: 1,
       entries: Array.isArray(parsed.entries) ? parsed.entries : [],
       meditations: Array.isArray(parsed.meditations) ? parsed.meditations : [],
-      settings: {
-        ...DEFAULT_DATA.settings,
-        ...(parsed.settings ?? {}),
-      },
+      settings: normalizeSettings(parsed.settings),
     };
   } catch {
     return DEFAULT_DATA;
@@ -108,10 +118,7 @@ export function parseImportedData(raw: string): AppData | null {
       version: 1,
       entries,
       meditations,
-      settings: {
-        ...DEFAULT_DATA.settings,
-        ...(parsed.settings ?? {}),
-      },
+      settings: normalizeSettings(parsed.settings),
     };
   } catch {
     return null;

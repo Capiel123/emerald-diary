@@ -4,6 +4,7 @@ export interface RoadmapMineral {
   title: string;
   mineralName: string;
   mineralNote: string;
+  atmosphere: string;
   requiredDays: number;
   requiredMinutes: number;
   scienceTitle: string;
@@ -13,8 +14,8 @@ export interface RoadmapMineral {
   glow: string;
   highlight: string;
   x: number; // SVG viewBox 0..420
-  y: number; // SVG viewBox 0..480
-  side: 'left' | 'right';
+  y: number; // SVG viewBox 0..760
+  side: 'left' | 'right' | 'center';
 }
 
 /**
@@ -30,6 +31,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Limiar do Primeiro Fôlego',
     mineralName: 'Serpentina',
     mineralNote: 'Pedra verde-musgo encontrada na boca das cavernas úmidas.',
+    atmosphere: 'Poça de entrada',
     requiredDays: 1,
     requiredMinutes: 5,
     scienceTitle: 'Ativação parassimpática',
@@ -40,7 +42,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     glow: 'rgba(52, 211, 153, 0.45)',
     highlight: '#a7f3d0',
     x: 112,
-    y: 416,
+    y: 676,
     side: 'right',
   },
   {
@@ -49,6 +51,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Lanterna da Ancoragem',
     mineralName: 'Malaquita',
     mineralNote: 'Bandas em espiral que lembram anéis de árvore e o ir e vir do ar.',
+    atmosphere: 'Poste de latão',
     requiredDays: 3,
     requiredMinutes: 20,
     scienceTitle: 'Primeiros sinais de metaconsciência',
@@ -58,8 +61,8 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     color: '#10b981',
     glow: 'rgba(16, 185, 129, 0.5)',
     highlight: '#6ee7b7',
-    x: 294,
-    y: 356,
+    x: 300,
+    y: 582,
     side: 'left',
   },
   {
@@ -68,6 +71,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Ponte das Águas Quietas',
     mineralName: 'Crisocola',
     mineralNote: 'Mineral de cobre onde o verde da mata se dissolve em azul-água.',
+    atmosphere: 'Ponte de madeira',
     requiredDays: 7,
     requiredMinutes: 45,
     scienceTitle: 'O gatilho do hábito leve',
@@ -77,8 +81,8 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     color: '#14b8a6',
     glow: 'rgba(20, 184, 166, 0.48)',
     highlight: '#99f6e4',
-    x: 132,
-    y: 296,
+    x: 118,
+    y: 486,
     side: 'right',
   },
   {
@@ -87,6 +91,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Terraço da Clareza',
     mineralName: 'Água-Marinha',
     mineralNote: 'Cristal límpido usado em antigos amuletos de travessia calma.',
+    atmosphere: 'Astrolábio suspenso',
     requiredDays: 14,
     requiredMinutes: 90,
     scienceTitle: 'Menor ruído na Rede de Modo Padrão',
@@ -96,8 +101,8 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     color: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.48)',
     highlight: '#bae6fd',
-    x: 288,
-    y: 236,
+    x: 298,
+    y: 390,
     side: 'left',
   },
   {
@@ -106,6 +111,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Altar da Flexibilidade',
     mineralName: 'Fluorita Verde',
     mineralNote: 'Octaedros translúcidos que guardam luz em ângulos secretos.',
+    atmosphere: 'Altar de prismas',
     requiredDays: 21,
     requiredMinutes: 150,
     scienceTitle: 'Atenção que retorna com leveza',
@@ -115,8 +121,8 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     color: '#2dd4bf',
     glow: 'rgba(45, 212, 191, 0.5)',
     highlight: '#99f6e4',
-    x: 138,
-    y: 176,
+    x: 120,
+    y: 294,
     side: 'right',
   },
   {
@@ -125,6 +131,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Câmara de Jade',
     mineralName: 'Jade Imperial',
     mineralNote: 'Venerada há milênios como pedra de equilíbrio e presença silenciosa.',
+    atmosphere: 'Arco de jade',
     requiredDays: 40,
     requiredMinutes: 300,
     scienceTitle: 'Estabilidade emocional (protocolos MBSR)',
@@ -134,8 +141,8 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     color: '#4ade80',
     glow: 'rgba(74, 222, 128, 0.48)',
     highlight: '#bbf7d0',
-    x: 278,
-    y: 118,
+    x: 296,
+    y: 198,
     side: 'left',
   },
   {
@@ -144,6 +151,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Coração da Caverna',
     mineralName: 'Esmeralda Bruta',
     mineralNote: 'O núcleo prismático do refúgio — lapidado apenas pelo tempo e pelo ar.',
+    atmosphere: 'Fenda celeste',
     requiredDays: 60,
     requiredMinutes: 500,
     scienceTitle: 'A pausa como estado natural',
@@ -154,8 +162,8 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     glow: 'rgba(94, 234, 212, 0.62)',
     highlight: '#ecfdf5',
     x: 210,
-    y: 58,
-    side: 'right',
+    y: 112,
+    side: 'center',
   },
 ];
 

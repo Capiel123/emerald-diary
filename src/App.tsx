@@ -16,6 +16,7 @@ import {
   Mic,
   MicOff,
   RefreshCw,
+  Gem,
 } from 'lucide-react';
 import type {
   AppData,
@@ -36,6 +37,7 @@ import { voiceGuide } from './lib/voiceGuide';
 import HomeView from './views/HomeView';
 import JournalView from './views/JournalView';
 import MeditateView from './views/MeditateView';
+import JourneyView from './views/JourneyView';
 import HabitsView from './views/HabitsView';
 
 export default function App() {
@@ -303,6 +305,13 @@ export default function App() {
           />
         )}
 
+        {tab === 'journey' && (
+          <JourneyView
+            entries={data.entries}
+            meditations={data.meditations}
+          />
+        )}
+
         {tab === 'habits' && (
           <HabitsView
             entries={data.entries}
@@ -318,7 +327,7 @@ export default function App() {
           className={`dock-item ${tab === 'home' ? 'dock-item--active' : ''}`}
           onClick={() => setTab('home')}
         >
-          <Home size={19} strokeWidth={tab === 'home' ? 2.2 : 1.8} />
+          <Home size={18} strokeWidth={tab === 'home' ? 2.2 : 1.8} />
           <span>Início</span>
         </button>
 
@@ -327,7 +336,7 @@ export default function App() {
           className={`dock-item ${tab === 'journal' ? 'dock-item--active' : ''}`}
           onClick={() => setTab('journal')}
         >
-          <BookOpen size={19} strokeWidth={tab === 'journal' ? 2.2 : 1.8} />
+          <BookOpen size={18} strokeWidth={tab === 'journal' ? 2.2 : 1.8} />
           <span>Diário</span>
         </button>
 
@@ -336,8 +345,17 @@ export default function App() {
           className={`dock-item ${tab === 'meditate' ? 'dock-item--active' : ''}`}
           onClick={() => setTab('meditate')}
         >
-          <Wind size={19} strokeWidth={tab === 'meditate' ? 2.2 : 1.8} />
+          <Wind size={18} strokeWidth={tab === 'meditate' ? 2.2 : 1.8} />
           <span>Meditar</span>
+        </button>
+
+        <button
+          type="button"
+          className={`dock-item ${tab === 'journey' ? 'dock-item--active' : ''}`}
+          onClick={() => setTab('journey')}
+        >
+          <Gem size={18} strokeWidth={tab === 'journey' ? 2.2 : 1.8} />
+          <span>Jornada</span>
         </button>
 
         <button
@@ -345,12 +363,17 @@ export default function App() {
           className={`dock-item ${tab === 'habits' ? 'dock-item--active' : ''}`}
           onClick={() => setTab('habits')}
         >
-          <CalendarHeart size={19} strokeWidth={tab === 'habits' ? 2.2 : 1.8} />
-          <span>Jornada</span>
+          <CalendarHeart size={18} strokeWidth={tab === 'habits' ? 2.2 : 1.8} />
+          <span>Ritmo</span>
         </button>
       </nav>
 
-      {settingsOpen && (
+      {settingsOpen && (() => {
+        const activeSoundscape =
+          SOUNDSCAPE_PRESETS.find((p) => p.id === data.settings.soundscapePreset) ??
+          SOUNDSCAPE_PRESETS[0];
+
+        return (
         <div
           className="sheet-backdrop"
           role="dialog"
@@ -365,7 +388,7 @@ export default function App() {
         >
           <div className="sheet">
             <div className="sheet-header">
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <p className="eyebrow">Preferências</p>
                 <h2 className="section-title">Seu refúgio</h2>
               </div>
@@ -383,8 +406,8 @@ export default function App() {
             </div>
 
             <div className="glass-card stack-md" style={{ padding: 16 }}>
-              <div className="row-between">
-                <div className="row">
+              <div className="settings-row">
+                <div className="settings-row__lead">
                   <Music
                     size={18}
                     color={
@@ -394,10 +417,8 @@ export default function App() {
                         : '#6f9587'
                     }
                   />
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                      Trilha ambiente
-                    </div>
+                  <div className="settings-row__text">
+                    <div className="settings-row__title">Trilha ambiente</div>
                     <div className="micro-copy">
                       Toca no app inteiro ou durante a meditação (100% offline)
                     </div>
@@ -405,7 +426,7 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  className={`btn btn--sm ${
+                  className={`btn btn--sm settings-row__action ${
                     data.settings.soundscapeEnabled &&
                     data.settings.soundscapePreset !== 'silencio'
                       ? 'btn--soft'
@@ -420,24 +441,29 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="pill-row">
-                {SOUNDSCAPE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`pill ${
-                      data.settings.soundscapePreset === preset.id ? 'pill--calm-active' : ''
-                    }`}
-                    onClick={() =>
-                      handleUpdateSettings({
-                        soundscapePreset: preset.id,
-                        soundscapeEnabled: preset.id !== 'silencio',
-                      })
-                    }
-                  >
-                    {preset.shortLabel}
-                  </button>
-                ))}
+              <div className="stack-sm" style={{ gap: 8 }}>
+                <div className="pill-group pill-group--left">
+                  {SOUNDSCAPE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`pill pill--compact ${
+                        data.settings.soundscapePreset === preset.id ? 'pill--calm-active' : ''
+                      }`}
+                      onClick={() =>
+                        handleUpdateSettings({
+                          soundscapePreset: preset.id,
+                          soundscapeEnabled: preset.id !== 'silencio',
+                        })
+                      }
+                    >
+                      {preset.shortLabel}
+                    </button>
+                  ))}
+                </div>
+                <p className="micro-copy" style={{ lineHeight: 1.45 }}>
+                  {activeSoundscape.description}
+                </p>
               </div>
 
               <label className="audio-slider-row">
@@ -457,17 +483,15 @@ export default function App() {
 
               <div className="settings-divider" />
 
-              <div className="row-between">
-                <div className="row">
+              <div className="settings-row">
+                <div className="settings-row__lead">
                   {data.settings.voiceEnabled ? (
                     <Mic size={18} color="#7dd3fc" />
                   ) : (
                     <MicOff size={18} color="#6f9587" />
                   )}
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                      Voz guiada na meditação
-                    </div>
+                  <div className="settings-row__text">
+                    <div className="settings-row__title">Voz guiada na meditação</div>
                     <div className="micro-copy">
                       Permite meditar de olhos fechados com fone
                     </div>
@@ -475,7 +499,9 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  className={`btn btn--sm ${data.settings.voiceEnabled ? 'btn--soft' : 'btn--ghost'}`}
+                  className={`btn btn--sm settings-row__action ${
+                    data.settings.voiceEnabled ? 'btn--soft' : 'btn--ghost'
+                  }`}
                   onClick={() =>
                     handleUpdateSettings({ voiceEnabled: !data.settings.voiceEnabled })
                   }
@@ -503,17 +529,15 @@ export default function App() {
 
               <div className="settings-divider" />
 
-              <div className="row-between">
-                <div className="row">
+              <div className="settings-row">
+                <div className="settings-row__lead">
                   {data.settings.chimeEnabled ? (
                     <Volume2 size={18} color="#5eead4" />
                   ) : (
                     <VolumeX size={18} color="#6f9587" />
                   )}
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                      Sino suave na meditação
-                    </div>
+                  <div className="settings-row__text">
+                    <div className="settings-row__title">Sino suave na meditação</div>
                     <div className="micro-copy">
                       Toca no início e ao finalizar cada pausa
                     </div>
@@ -521,7 +545,9 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  className={`btn btn--sm ${data.settings.chimeEnabled ? 'btn--soft' : 'btn--ghost'}`}
+                  className={`btn btn--sm settings-row__action ${
+                    data.settings.chimeEnabled ? 'btn--soft' : 'btn--ghost'
+                  }`}
                   onClick={() =>
                     handleUpdateSettings({ chimeEnabled: !data.settings.chimeEnabled })
                   }
@@ -532,11 +558,9 @@ export default function App() {
             </div>
 
             <div className="glass-card stack-sm" style={{ padding: 16 }}>
-              <div className="row">
+              <div className="row" style={{ alignItems: 'center' }}>
                 <Smartphone size={18} color="#7dd3fc" />
-                <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                  Instalar no celular (PWA)
-                </div>
+                <div className="settings-row__title">Instalar no celular (PWA)</div>
               </div>
               <p className="micro-copy" style={{ lineHeight: 1.55 }}>
                 No Android (Chrome): toque em <strong>⋮ → Adicionar à tela inicial</strong>.
@@ -545,17 +569,15 @@ export default function App() {
             </div>
 
             <div className="glass-card stack-sm" style={{ padding: 16 }}>
-              <div className="row-between">
-                <div className="row">
+              <div className="settings-row">
+                <div className="settings-row__lead">
                   <RefreshCw
                     size={17}
                     color="#5eead4"
                     className={updatingApp ? 'spin-slow' : undefined}
                   />
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                      Atualizar aplicativo
-                    </div>
+                  <div className="settings-row__text">
+                    <div className="settings-row__title">Atualizar aplicativo</div>
                     <div className="micro-copy">
                       Limpa o cache e baixa a versão mais nova sem apagar seus registros
                     </div>
@@ -563,10 +585,9 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  className="btn btn--soft btn--sm"
+                  className="btn btn--soft btn--sm settings-row__action"
                   disabled={updatingApp}
                   onClick={() => void handleForceUpdate()}
-                  style={{ flex: '0 0 auto' }}
                 >
                   {updatingApp ? 'Atualizando...' : 'Atualizar'}
                 </button>
@@ -636,7 +657,8 @@ export default function App() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

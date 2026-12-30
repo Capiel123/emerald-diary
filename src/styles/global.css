@@ -64,6 +64,13 @@ input:focus-visible {
   flex-direction: column;
 }
 
+@media (max-width: 380px) {
+  .app-shell {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
 @media (min-width: 600px) {
   .app-shell {
     padding-top: 28px;
@@ -77,19 +84,28 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-5);
+  gap: 10px;
+  margin-bottom: 14px;
   min-height: 40px;
+}
+
+@media (min-width: 600px) {
+  .top-bar {
+    margin-bottom: var(--space-5);
+  }
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .brand-gem {
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -100,15 +116,17 @@ input:focus-visible {
 
 .brand-name {
   font-family: var(--font-serif);
-  font-size: 1.28rem;
+  font-size: clamp(1.08rem, 4.5vw, 1.28rem);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .icon-btn {
   width: 40px;
   height: 40px;
+  flex-shrink: 0;
   border-radius: var(--radius-pill);
   display: grid;
   place-items: center;
@@ -373,6 +391,8 @@ input:focus-visible {
   min-height: 36px;
   padding: 0 14px;
   font-size: 0.82rem;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Horizontal Scroll Pills */
@@ -380,13 +400,26 @@ input:focus-visible {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 2px 2px 6px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
 .pill-row::-webkit-scrollbar {
   display: none;
+}
+
+/* Centered or left-aligned wrapping pills (never clip left edge) */
+.pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.pill-group--left {
+  justify-content: flex-start;
 }
 
 .pill {
@@ -401,7 +434,13 @@ input:focus-visible {
   color: var(--text-secondary);
   background: rgba(10, 29, 23, 0.7);
   border: 1px solid var(--border-subtle);
+  white-space: nowrap;
   transition: all var(--dur-fast) var(--ease-calm);
+}
+
+.pill--compact {
+  padding: 6px 11px;
+  font-size: 0.78rem;
 }
 
 .pill--active {
@@ -477,6 +516,7 @@ input:focus-visible {
   border-radius: var(--radius-pill);
   background: rgba(45, 212, 191, 0.1);
   border: 1px solid rgba(94, 234, 212, 0.16);
+  white-space: nowrap;
 }
 
 .swap-btn:active {
@@ -535,11 +575,13 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .entry-mood-badge {
   width: 38px;
   height: 38px;
+  flex-shrink: 0;
   border-radius: 13px;
   display: grid;
   place-items: center;
@@ -551,6 +593,7 @@ input:focus-visible {
 .entry-badge {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 5px;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
@@ -558,6 +601,7 @@ input:focus-visible {
   font-weight: 600;
   color: var(--emerald-300);
   background: var(--emerald-soft);
+  white-space: nowrap;
 }
 
 .entry-badge--calm {
@@ -570,28 +614,29 @@ input:focus-visible {
   background: var(--aqua-soft);
 }
 
-/* Meditation Timer Orb */
+/* Meditation Timer Orb — compact zero-scroll mobile framing */
 .meditation-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-5);
-  padding: var(--space-5) var(--space-4);
+  gap: 14px;
+  padding: 18px 16px;
   text-align: center;
 }
 
 .orb-wrap {
   position: relative;
-  width: 244px;
-  height: 244px;
+  width: clamp(188px, 49vw, 224px);
+  height: clamp(188px, 49vw, 224px);
   display: grid;
   place-items: center;
+  margin: 2px 0;
 }
 
 .orb-halo {
   position: absolute;
-  inset: 14px;
+  inset: 10px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
@@ -624,9 +669,9 @@ input:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  width: 172px;
-  height: 172px;
+  gap: 5px;
+  width: 72%;
+  height: 72%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 25%, rgba(20, 62, 52, 0.92), rgba(5, 17, 14, 0.94));
   border: 1px solid rgba(125, 211, 252, 0.22);
@@ -635,7 +680,7 @@ input:focus-visible {
 
 .timer-digits {
   font-variant-numeric: tabular-nums;
-  font-size: 2.5rem;
+  font-size: clamp(2rem, 8.5vw, 2.45rem);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -643,7 +688,7 @@ input:focus-visible {
 }
 
 .phase-label {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--calm-300);
   letter-spacing: 0.04em;
@@ -652,7 +697,7 @@ input:focus-visible {
 
 .cue-card {
   width: 100%;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   background: rgba(5, 17, 14, 0.56);
   border: 1px solid rgba(125, 211, 252, 0.16);
@@ -668,10 +713,10 @@ input:focus-visible {
 }
 
 .cue-card__text {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   color: var(--text-primary);
   margin: 0;
-  line-height: 1.48;
+  line-height: 1.45;
 }
 
 .duration-stepper {
@@ -687,12 +732,18 @@ input:focus-visible {
 .stepper-btn {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: rgba(16, 43, 35, 0.9);
   border: 1px solid var(--border-facet);
   color: var(--text-primary);
+}
+
+.stepper-btn--lg {
+  width: 44px;
+  height: 44px;
 }
 
 .stepper-btn:active {
@@ -742,7 +793,8 @@ input:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 0.84rem;
+  padding-bottom: 4px;
+  font-size: 0.82rem;
   font-weight: 500;
   color: var(--text-secondary);
   background: rgba(5, 17, 14, 0.42);
@@ -839,6 +891,7 @@ input:focus-visible {
 
 .stat-card {
   padding: 16px;
+  min-width: 0;
   border-radius: var(--radius-md);
   background: rgba(12, 34, 27, 0.66);
   border: 1px solid var(--border-facet);
@@ -849,10 +902,11 @@ input:focus-visible {
 
 .stat-card__value {
   font-variant-numeric: tabular-nums;
-  font-size: 1.55rem;
+  font-size: clamp(1.08rem, 4.3vw, 1.48rem);
   font-weight: 700;
   color: var(--text-primary);
-  line-height: 1.15;
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 .stat-card__label {
@@ -860,27 +914,29 @@ input:focus-visible {
   color: var(--text-secondary);
 }
 
-/* Bottom Floating Glass Dock */
+/* Bottom Floating Glass Dock (5 tabs) */
 .bottom-dock {
   position: fixed;
   left: 50%;
   bottom: max(env(safe-area-inset-bottom), 12px);
   transform: translateX(-50%);
-  width: min(calc(100% - 24px), 512px);
+  width: min(calc(100% - 16px), 520px);
   height: var(--dock-height);
-  padding: 6px;
+  padding: 5px;
   border-radius: var(--radius-pill);
   background: var(--bg-dock);
   border: 1px solid rgba(94, 234, 212, 0.2);
   box-shadow: var(--shadow-dock);
   backdrop-filter: blur(22px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
   z-index: 40;
 }
 
 .dock-item {
+  min-width: 0;
+  padding: 4px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -888,8 +944,9 @@ input:focus-visible {
   gap: 3px;
   border-radius: var(--radius-pill);
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 500;
+  white-space: nowrap;
   transition: all var(--dur-base) var(--ease-calm);
 }
 
@@ -963,6 +1020,9 @@ input:focus-visible {
   top: max(env(safe-area-inset-top), 14px);
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 28px);
+  text-align: center;
+  white-space: normal;
   z-index: 80;
   padding: 10px 18px;
   border-radius: var(--radius-pill);
@@ -1028,14 +1088,164 @@ input:focus-visible {
   flex-wrap: wrap;
 }
 
-/* Header active audio button */
+/* Global anti-clipping safeguards for icons and flex text children */
+.row > svg,
+.row-between > svg,
+.btn > svg,
+.pill > svg,
+.icon-btn > svg,
+.swap-btn > svg,
+.dock-item > svg,
+.action-card__icon > svg,
+.roadmap-tally > svg,
+.entry-card__head > svg,
+.settings-row svg,
+.mode-segment__btn > svg,
+.stepper-btn > svg,
+.roadmap-chip > svg {
+  flex-shrink: 0;
+}
+
+.row > div,
+.row > span,
+.row-between > div,
+.action-card > div,
+.entry-card__meta > div {
+  min-width: 0;
+}
+
+/* Header active audio button & compact icon buttons */
+.icon-btn--sm {
+  width: 36px;
+  height: 36px;
+}
+
 .icon-btn--active {
   background: rgba(20, 184, 166, 0.2);
   border-color: rgba(94, 234, 212, 0.45);
   box-shadow: 0 0 18px -6px rgba(94, 234, 212, 0.55);
 }
 
-/* Settings audio controls */
+/* Compact Zero-Scroll Meditate View */
+.view-enter--compact {
+  gap: 12px;
+}
+
+.meditate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.meditate-title {
+  font-size: clamp(1.65rem, 5.6vw, 2.05rem);
+  line-height: 1.05;
+}
+
+.mode-segment {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.mode-segment__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 8px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: rgba(10, 29, 23, 0.7);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all var(--dur-fast) var(--ease-calm);
+}
+
+.mode-segment__btn--active {
+  color: var(--text-primary);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(20, 184, 166, 0.18));
+  border-color: var(--calm-400);
+  font-weight: 600;
+}
+
+.meditate-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.meditate-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.text-link-btn {
+  align-self: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-decoration-color: rgba(111, 149, 135, 0.42);
+  text-underline-offset: 3px;
+  transition: color var(--dur-fast) var(--ease-calm);
+}
+
+.text-link-btn:hover {
+  color: var(--aqua-300);
+}
+
+/* Settings rows & audio controls */
+.settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-row__lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-row__lead > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.settings-row__text {
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-row__title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.settings-row__action {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .settings-divider {
   height: 1px;
   width: 100%;
@@ -1056,50 +1266,54 @@ input:focus-visible {
   cursor: pointer;
 }
 
-/* 2.5D Emerald Cavern Roadmap */
+/* 2.5D Emerald Cavern Roadmap (Dedicated Journey Tab) */
 .roadmap-shell {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+
+.roadmap-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 12px;
+  padding: 0 2px;
+}
+
+.roadmap-tally {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua-300);
+  background: rgba(7, 27, 22, 0.88);
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  white-space: nowrap;
 }
 
 .roadmap-frame {
   position: relative;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  border: 1px solid rgba(94, 234, 212, 0.22);
+  border: 1px solid rgba(94, 234, 212, 0.24);
   background: #04100d;
   box-shadow:
-    0 20px 44px -18px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(167, 243, 208, 0.12);
+    0 24px 48px -20px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(167, 243, 208, 0.14);
 }
 
-.roadmap-topbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 16px 18px 10px;
-  background: linear-gradient(180deg, rgba(4, 15, 12, 0.88) 0%, transparent 100%);
-  pointer-events: none;
-}
-
-.roadmap-tally {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  font-size: 0.76rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--aqua-300);
-  background: rgba(7, 27, 22, 0.82);
-  border: 1px solid rgba(94, 234, 212, 0.24);
+.roadmap-stage-3d {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  transform: perspective(1000px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 0.22s ease-out;
+  will-change: transform;
 }
 
 .roadmap-svg {
@@ -1134,7 +1348,7 @@ input:focus-visible {
     transform: scale(0.95);
   }
   50% {
-    opacity: 0.78;
+    opacity: 0.8;
     transform: scale(1.12);
   }
 }
@@ -1149,8 +1363,51 @@ input:focus-visible {
     opacity: 0.8;
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-7px);
     opacity: 1;
+  }
+}
+
+.roadmap-float {
+  animation: emeraldCrystalFloat 5.2s ease-in-out infinite;
+}
+
+@keyframes emeraldCrystalFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.roadmap-astrolabe {
+  animation: emeraldSpin 34s linear infinite;
+}
+
+.roadmap-lantern-sway {
+  animation: emeraldLanternSway 6.2s ease-in-out infinite;
+}
+
+@keyframes emeraldLanternSway {
+  0%, 100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+
+.roadmap-ripple {
+  animation: emeraldRipple 4.8s ease-in-out infinite;
+}
+
+@keyframes emeraldRipple {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.9;
   }
 }
 
@@ -1163,15 +1420,56 @@ input:focus-visible {
   padding: 11px 16px;
   font-size: 0.78rem;
   color: var(--text-secondary);
-  background: rgba(6, 22, 18, 0.92);
-  border-top: 1px solid rgba(94, 234, 212, 0.12);
+  background: rgba(6, 22, 18, 0.94);
+  border-top: 1px solid rgba(94, 234, 212, 0.14);
+}
+
+.roadmap-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.roadmap-step-chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.roadmap-chip {
+  height: 32px;
+  min-width: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(8, 26, 21, 0.78);
+  border: 1px solid rgba(111, 149, 135, 0.18);
+  transition: all var(--dur-fast) var(--ease-calm);
+}
+
+.roadmap-chip--unlocked {
+  color: var(--emerald-300);
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.roadmap-chip--active {
+  color: var(--text-primary);
+  border-color: var(--aqua-300);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(56, 189, 248, 0.22));
+  box-shadow: 0 0 14px -6px rgba(94, 234, 212, 0.55);
 }
 
 .roadmap-detail {
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .roadmap-lore {
@@ -1206,22 +1504,65 @@ input:focus-visible {
   margin-top: 2px;
 }
 
-.roadmap-req {
+.roadmap-progress-bars {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
   padding-top: 2px;
+}
+
+.roadmap-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.roadmap-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(111, 149, 135, 0.16);
+  overflow: hidden;
+}
+
+.roadmap-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width var(--dur-base) var(--ease-calm);
+}
+
+.journey-footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 2px 6px 6px;
+}
+
+.journey-footnote strong {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .roadmap-pulse,
   .roadmap-motes,
+  .roadmap-float,
+  .roadmap-astrolabe,
+  .roadmap-lantern-sway,
+  .roadmap-ripple,
   .spin-slow {
     animation: none !important;
+  }
+
+  .roadmap-stage-3d {
+    transform: none !important;
+    transition: none !important;
   }
 }
 
