@@ -565,13 +565,13 @@ export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapP
         >
           {/* Left extreme edge dark rock framing */}
           <path
-            d="M 0 0 L 82 0 Q 34 190 66 390 Q 18 620 56 880 Q 12 1140 62 1420 Q 22 1620 74 1800 L 0 1800 Z"
+            d="M 0 0 L 48 0 Q 20 190 38 390 Q 12 620 34 880 Q 8 1140 36 1420 Q 14 1620 44 1800 L 0 1800 Z"
             fill="#020807"
             opacity="0.88"
           />
           {/* Right extreme edge dark rock framing */}
           <path
-            d="M 1000 0 L 918 0 Q 966 210 934 420 Q 982 650 944 910 Q 988 1180 938 1440 Q 978 1640 926 1800 L 1000 1800 Z"
+            d="M 1000 0 L 952 0 Q 980 210 962 420 Q 988 650 966 910 Q 992 1180 964 1440 Q 986 1640 956 1800 L 1000 1800 Z"
             fill="#020807"
             opacity="0.88"
           />

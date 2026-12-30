@@ -1,4 +1,4 @@
-const CACHE_NAME = 'emerald-diary-v5';
+const CACHE_NAME = 'emerald-diary-v6';
 const APP_SHELL = [
   './',
   './index.html',
