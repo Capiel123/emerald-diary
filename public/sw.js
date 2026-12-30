@@ -1,8 +1,9 @@
-const CACHE_NAME = 'emerald-diary-v1';
+const CACHE_NAME = 'emerald-diary-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './audio/voice/manifest.json',
   './icons/emerald.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

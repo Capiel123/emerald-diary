@@ -8,6 +8,11 @@ export const DEFAULT_DATA: AppData = {
   meditations: [],
   settings: {
     chimeEnabled: true,
+    voiceEnabled: true,
+    soundscapeEnabled: false,
+    soundscapePreset: 'caverna',
+    soundscapeVolume: 0.42,
+    voiceVolume: 0.9,
     defaultDuration: 5,
     preferredBreathPattern: 'quadrada',
   },
