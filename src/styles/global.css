@@ -1219,7 +1219,21 @@ input:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .roadmap-pulse,
-  .roadmap-motes {
+  .roadmap-motes,
+  .spin-slow {
     animation: none !important;
+  }
+}
+
+.spin-slow {
+  animation: emeraldSpin 1s linear infinite;
+}
+
+@keyframes emeraldSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }

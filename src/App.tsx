@@ -15,6 +15,7 @@ import {
   Music,
   Mic,
   MicOff,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   AppData,
@@ -43,6 +44,7 @@ export default function App() {
   const [pendingMood, setPendingMood] = useState<MoodId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [updatingApp, setUpdatingApp] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -180,6 +182,37 @@ export default function App() {
     setConfirmReset(false);
     setSettingsOpen(false);
     showToast('Dados locais limpos.');
+  };
+
+  const handleForceUpdate = async () => {
+    if (updatingApp) return;
+    setUpdatingApp(true);
+    showToast('Buscando versão mais recente...');
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          registrations.map(async (reg) => {
+            try {
+              await reg.update();
+            } catch {
+              // Ignore offline/network errors and still unregister
+            }
+            await reg.unregister();
+          })
+        );
+      }
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+    } catch {
+      // Proceed to reload even if cache API is unavailable
+    } finally {
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', String(Date.now()));
+      window.location.replace(url.toString());
+    }
   };
 
   return (
@@ -509,6 +542,35 @@ export default function App() {
                 No Android (Chrome): toque em <strong>⋮ → Adicionar à tela inicial</strong>.
                 No iPhone (Safari): toque em <strong>Compartilhar → Adicionar à Tela de Início</strong>.
               </p>
+            </div>
+
+            <div className="glass-card stack-sm" style={{ padding: 16 }}>
+              <div className="row-between">
+                <div className="row">
+                  <RefreshCw
+                    size={17}
+                    color="#5eead4"
+                    className={updatingApp ? 'spin-slow' : undefined}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                      Atualizar aplicativo
+                    </div>
+                    <div className="micro-copy">
+                      Limpa o cache e baixa a versão mais nova sem apagar seus registros
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--soft btn--sm"
+                  disabled={updatingApp}
+                  onClick={() => void handleForceUpdate()}
+                  style={{ flex: '0 0 auto' }}
+                >
+                  {updatingApp ? 'Atualizando...' : 'Atualizar'}
+                </button>
+              </div>
             </div>
 
             <div className="stack-sm">
