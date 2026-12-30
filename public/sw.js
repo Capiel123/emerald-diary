@@ -1,9 +1,22 @@
-const CACHE_NAME = 'emerald-diary-v3';
+const CACHE_NAME = 'emerald-diary-v4';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './audio/voice/manifest.json',
+  './audio/voice/session-start.mp3',
+  './audio/voice/session-end.mp3',
+  './audio/voice/breath-in.mp3',
+  './audio/voice/breath-hold.mp3',
+  './audio/voice/breath-out.mp3',
+  './audio/voice/body-scan-0.mp3',
+  './audio/voice/body-scan-1.mp3',
+  './audio/voice/body-scan-2.mp3',
+  './audio/voice/body-scan-3.mp3',
+  './audio/voice/body-scan-4.mp3',
+  './audio/voice/body-scan-5.mp3',
+  './audio/voice/body-scan-6.mp3',
+  './audio/voice/body-scan-7.mp3',
   './icons/emerald.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
