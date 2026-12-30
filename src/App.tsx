@@ -12,12 +12,17 @@ import {
   Volume2,
   VolumeX,
   Trash2,
+  Music,
+  Mic,
+  MicOff,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   AppData,
   JournalEntry,
   MeditationSession,
   MoodId,
+  SoundscapePresetId,
   TabId,
 } from './types';
 import {
@@ -26,6 +31,8 @@ import {
   parseImportedData,
   saveAppData,
 } from './lib/storage';
+import { SOUNDSCAPE_PRESETS, soundscape } from './lib/soundscape';
+import { voiceGuide } from './lib/voiceGuide';
 import HomeView from './views/HomeView';
 import JournalView from './views/JournalView';
 import MeditateView from './views/MeditateView';
@@ -37,11 +44,35 @@ export default function App() {
   const [pendingMood, setPendingMood] = useState<MoodId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [updatingApp, setUpdatingApp] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     saveAppData(data);
   }, [data]);
+
+  useEffect(() => {
+    voiceGuide.onSpeakingChange((speaking) => {
+      soundscape.setDucked(speaking);
+    });
+    return () => {
+      voiceGuide.onSpeakingChange(null);
+      voiceGuide.stop();
+      soundscape.stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    soundscape.setVolume(data.settings.soundscapeVolume);
+  }, [data.settings.soundscapeVolume]);
+
+  useEffect(() => {
+    if (data.settings.soundscapeEnabled && data.settings.soundscapePreset !== 'silencio') {
+      soundscape.start(data.settings.soundscapePreset, data.settings.soundscapeVolume);
+    } else {
+      soundscape.stop();
+    }
+  }, [data.settings.soundscapeEnabled, data.settings.soundscapePreset]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -93,6 +124,19 @@ export default function App() {
     }));
   };
 
+  const handleToggleSoundscape = () => {
+    const nextEnabled = !data.settings.soundscapeEnabled;
+    const nextPreset: SoundscapePresetId =
+      nextEnabled && data.settings.soundscapePreset === 'silencio'
+        ? 'caverna'
+        : data.settings.soundscapePreset;
+    handleUpdateSettings({
+      soundscapeEnabled: nextEnabled,
+      soundscapePreset: nextPreset,
+    });
+    showToast(nextEnabled ? 'Trilha ambiente ligada.' : 'Trilha ambiente pausada.');
+  };
+
   const handleQuickMood = (mood: MoodId) => {
     setPendingMood(mood);
     setTab('journal');
@@ -140,6 +184,37 @@ export default function App() {
     showToast('Dados locais limpos.');
   };
 
+  const handleForceUpdate = async () => {
+    if (updatingApp) return;
+    setUpdatingApp(true);
+    showToast('Buscando versão mais recente...');
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          registrations.map(async (reg) => {
+            try {
+              await reg.update();
+            } catch {
+              // Ignore offline/network errors and still unregister
+            }
+            await reg.unregister();
+          })
+        );
+      }
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+    } catch {
+      // Proceed to reload even if cache API is unavailable
+    } finally {
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', String(Date.now()));
+      window.location.replace(url.toString());
+    }
+  };
+
   return (
     <div className="app-shell">
       {toast && (
@@ -162,14 +237,40 @@ export default function App() {
           <span className="brand-name">Emerald Diary</span>
         </div>
 
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Ajustes e backup"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <SlidersHorizontal size={18} />
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button
+            type="button"
+            className={`icon-btn ${
+              data.settings.soundscapeEnabled && data.settings.soundscapePreset !== 'silencio'
+                ? 'icon-btn--active'
+                : ''
+            }`}
+            aria-label={
+              data.settings.soundscapeEnabled
+                ? 'Pausar trilha ambiente'
+                : 'Tocar trilha ambiente'
+            }
+            onClick={handleToggleSoundscape}
+          >
+            <Music
+              size={17}
+              color={
+                data.settings.soundscapeEnabled && data.settings.soundscapePreset !== 'silencio'
+                  ? '#5eead4'
+                  : undefined
+              }
+            />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Ajustes e backup"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <SlidersHorizontal size={18} />
+          </button>
+        </div>
       </header>
 
       <main style={{ flex: 1 }}>
@@ -281,7 +382,127 @@ export default function App() {
               </button>
             </div>
 
-            <div className="glass-card stack-sm" style={{ padding: 16 }}>
+            <div className="glass-card stack-md" style={{ padding: 16 }}>
+              <div className="row-between">
+                <div className="row">
+                  <Music
+                    size={18}
+                    color={
+                      data.settings.soundscapeEnabled &&
+                      data.settings.soundscapePreset !== 'silencio'
+                        ? '#5eead4'
+                        : '#6f9587'
+                    }
+                  />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                      Trilha ambiente
+                    </div>
+                    <div className="micro-copy">
+                      Toca no app inteiro ou durante a meditação (100% offline)
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${
+                    data.settings.soundscapeEnabled &&
+                    data.settings.soundscapePreset !== 'silencio'
+                      ? 'btn--soft'
+                      : 'btn--ghost'
+                  }`}
+                  onClick={handleToggleSoundscape}
+                >
+                  {data.settings.soundscapeEnabled &&
+                  data.settings.soundscapePreset !== 'silencio'
+                    ? 'Ligada'
+                    : 'Pausada'}
+                </button>
+              </div>
+
+              <div className="pill-row">
+                {SOUNDSCAPE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`pill ${
+                      data.settings.soundscapePreset === preset.id ? 'pill--calm-active' : ''
+                    }`}
+                    onClick={() =>
+                      handleUpdateSettings({
+                        soundscapePreset: preset.id,
+                        soundscapeEnabled: preset.id !== 'silencio',
+                      })
+                    }
+                  >
+                    {preset.shortLabel}
+                  </button>
+                ))}
+              </div>
+
+              <label className="audio-slider-row">
+                <span className="micro-copy">Volume da trilha</span>
+                <input
+                  type="range"
+                  min={0.05}
+                  max={1}
+                  step={0.05}
+                  value={data.settings.soundscapeVolume}
+                  onChange={(e) =>
+                    handleUpdateSettings({ soundscapeVolume: Number(e.target.value) })
+                  }
+                  className="audio-slider"
+                />
+              </label>
+
+              <div className="settings-divider" />
+
+              <div className="row-between">
+                <div className="row">
+                  {data.settings.voiceEnabled ? (
+                    <Mic size={18} color="#7dd3fc" />
+                  ) : (
+                    <MicOff size={18} color="#6f9587" />
+                  )}
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                      Voz guiada na meditação
+                    </div>
+                    <div className="micro-copy">
+                      Permite meditar de olhos fechados com fone
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${data.settings.voiceEnabled ? 'btn--soft' : 'btn--ghost'}`}
+                  onClick={() =>
+                    handleUpdateSettings({ voiceEnabled: !data.settings.voiceEnabled })
+                  }
+                >
+                  {data.settings.voiceEnabled ? 'Ligada' : 'Muda'}
+                </button>
+              </div>
+
+              {data.settings.voiceEnabled && (
+                <label className="audio-slider-row">
+                  <span className="micro-copy">Volume da voz</span>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={1}
+                    step={0.05}
+                    value={data.settings.voiceVolume}
+                    onChange={(e) =>
+                      handleUpdateSettings({ voiceVolume: Number(e.target.value) })
+                    }
+                    className="audio-slider"
+                  />
+                </label>
+              )}
+
+              <div className="settings-divider" />
+
               <div className="row-between">
                 <div className="row">
                   {data.settings.chimeEnabled ? (
@@ -321,6 +542,35 @@ export default function App() {
                 No Android (Chrome): toque em <strong>⋮ → Adicionar à tela inicial</strong>.
                 No iPhone (Safari): toque em <strong>Compartilhar → Adicionar à Tela de Início</strong>.
               </p>
+            </div>
+
+            <div className="glass-card stack-sm" style={{ padding: 16 }}>
+              <div className="row-between">
+                <div className="row">
+                  <RefreshCw
+                    size={17}
+                    color="#5eead4"
+                    className={updatingApp ? 'spin-slow' : undefined}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
+                      Atualizar aplicativo
+                    </div>
+                    <div className="micro-copy">
+                      Limpa o cache e baixa a versão mais nova sem apagar seus registros
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--soft btn--sm"
+                  disabled={updatingApp}
+                  onClick={() => void handleForceUpdate()}
+                  style={{ flex: '0 0 auto' }}
+                >
+                  {updatingApp ? 'Atualizando...' : 'Atualizar'}
+                </button>
+              </div>
             </div>
 
             <div className="stack-sm">

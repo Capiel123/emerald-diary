@@ -44,8 +44,15 @@ export interface MeditationSession {
   manual?: boolean;
 }
 
+export type SoundscapePresetId = 'silencio' | 'caverna' | 'chuva';
+
 export interface AppSettings {
   chimeEnabled: boolean;
+  voiceEnabled: boolean;
+  soundscapeEnabled: boolean;
+  soundscapePreset: SoundscapePresetId;
+  soundscapeVolume: number; // 0..1
+  voiceVolume: number; // 0..1
   defaultDuration: number;
   preferredBreathPattern: BreathPatternId;
 }

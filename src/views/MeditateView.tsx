@@ -12,6 +12,9 @@ import {
   ScanEye,
   Sparkles,
   X,
+  Mic,
+  MicOff,
+  Music,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -30,6 +33,8 @@ import {
 } from '../data/prompts';
 import { createId, toLocalDateKey } from '../lib/storage';
 import { playFinishChime, playSoftCue, playStartChime } from '../lib/chime';
+import { voiceGuide } from '../lib/voiceGuide';
+import { soundscape } from '../lib/soundscape';
 
 interface MeditateViewProps {
   settings: AppSettings;
@@ -72,6 +77,8 @@ export default function MeditateView({
 
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const lastCueIdxRef = useRef<number>(0);
+  const lastBreathPhaseRef = useRef<number>(-1);
+  const introTimerRef = useRef<number | null>(null);
 
   const activeMode = getMeditationModeById(mode);
   const activeBreath = getBreathPatternById(breathPatternId);
@@ -92,9 +99,11 @@ export default function MeditateView({
     const cycleTotal = phases.reduce((sum, p) => sum + p.seconds, 0);
     const pos = elapsedSeconds % cycleTotal;
     let cursor = 0;
-    for (const phase of phases) {
+    for (let idx = 0; idx < phases.length; idx += 1) {
+      const phase = phases[idx];
       if (pos < cursor + phase.seconds) {
         return {
+          index: idx,
           label: phase.label,
           scale: phase.scale,
           remainingInPhase: cursor + phase.seconds - pos,
@@ -104,6 +113,7 @@ export default function MeditateView({
       cursor += phase.seconds;
     }
     return {
+      index: 0,
       label: phases[0].label,
       scale: phases[0].scale,
       remainingInPhase: phases[0].seconds,
@@ -134,6 +144,13 @@ export default function MeditateView({
     }
   };
 
+  const clearIntroTimer = () => {
+    if (introTimerRef.current !== null) {
+      window.clearTimeout(introTimerRef.current);
+      introTimerRef.current = null;
+    }
+  };
+
   // Timer tick
   useEffect(() => {
     if (status !== 'running') return;
@@ -141,8 +158,12 @@ export default function MeditateView({
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(id);
+          clearIntroTimer();
           setStatus('completed');
           if (settings.chimeEnabled) playFinishChime();
+          if (settings.voiceEnabled) {
+            void voiceGuide.speakCue('session-end', { volume: settings.voiceVolume });
+          }
           void releaseWakeLock();
           return 0;
         }
@@ -150,20 +171,53 @@ export default function MeditateView({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [status, settings.chimeEnabled]);
+  }, [status, settings.chimeEnabled, settings.voiceEnabled, settings.voiceVolume]);
 
-  // Gentle transition chime during body scan steps
+  // Gentle transition chime + voice guidance during body scan steps
   useEffect(() => {
     if (status !== 'running' || mode !== 'body-scan') return;
     if (bodyScanCueIndex !== lastCueIdxRef.current) {
       lastCueIdxRef.current = bodyScanCueIndex;
       if (settings.chimeEnabled) playSoftCue();
+      if (settings.voiceEnabled) {
+        void voiceGuide.speakCue(`body-scan-${bodyScanCueIndex}`, {
+          volume: settings.voiceVolume,
+        });
+      }
     }
-  }, [bodyScanCueIndex, mode, status, settings.chimeEnabled]);
+  }, [
+    bodyScanCueIndex,
+    mode,
+    status,
+    settings.chimeEnabled,
+    settings.voiceEnabled,
+    settings.voiceVolume,
+  ]);
 
-  // Release wake lock on unmount
+  // Spoken breath pacing ("Inspire", "Segure", "Expire devagar")
+  useEffect(() => {
+    if (status !== 'running' || mode !== 'respiracao') return;
+    if (breathCycle.index !== lastBreathPhaseRef.current) {
+      lastBreathPhaseRef.current = breathCycle.index;
+      if (!settings.voiceEnabled) return;
+      const cueId =
+        breathCycle.index === 0
+          ? 'breath-in'
+          : breathCycle.index === 1
+            ? 'breath-hold'
+            : 'breath-out';
+      void voiceGuide.speakCue(cueId, {
+        volume: settings.voiceVolume,
+        rate: 0.9,
+      });
+    }
+  }, [breathCycle.index, mode, status, settings.voiceEnabled, settings.voiceVolume]);
+
+  // Release wake lock & stop speech on unmount
   useEffect(() => {
     return () => {
+      clearIntroTimer();
+      voiceGuide.stop();
       void releaseWakeLock();
     };
   }, []);
@@ -175,6 +229,7 @@ export default function MeditateView({
     setMinutes(nextDef.defaultMinutes);
     setSecondsLeft(nextDef.defaultMinutes * 60);
     lastCueIdxRef.current = 0;
+    lastBreathPhaseRef.current = -1;
     setStatus('idle');
   };
 
@@ -185,30 +240,53 @@ export default function MeditateView({
   };
 
   const handleStart = () => {
-    if (status === 'idle' || status === 'completed') {
+    const startingFresh = status === 'idle' || status === 'completed';
+    if (startingFresh) {
       setSecondsLeft(minutes * 60);
       lastCueIdxRef.current = 0;
+      lastBreathPhaseRef.current = mode === 'respiracao' ? 0 : -1;
       if (settings.chimeEnabled) playStartChime();
+      if (settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio') {
+        soundscape.start(settings.soundscapePreset, settings.soundscapeVolume);
+      }
+      if (settings.voiceEnabled) {
+        clearIntroTimer();
+        void voiceGuide.speakCue('session-start', { volume: settings.voiceVolume });
+        if (mode === 'body-scan') {
+          introTimerRef.current = window.setTimeout(() => {
+            void voiceGuide.speakCue('body-scan-0', { volume: settings.voiceVolume });
+          }, 5600);
+        }
+      }
     }
     setStatus('running');
     void requestWakeLock();
   };
 
   const handlePause = () => {
+    clearIntroTimer();
+    voiceGuide.stop();
     setStatus('paused');
     void releaseWakeLock();
   };
 
   const handleReset = () => {
+    clearIntroTimer();
+    voiceGuide.stop();
     setStatus('idle');
     setSecondsLeft(minutes * 60);
     lastCueIdxRef.current = 0;
+    lastBreathPhaseRef.current = -1;
     void releaseWakeLock();
   };
 
   const handleFinishEarly = () => {
+    clearIntroTimer();
     setStatus('completed');
     if (settings.chimeEnabled) playFinishChime();
+    if (settings.voiceEnabled) {
+      void voiceGuide.speakCue('session-end', { volume: settings.voiceVolume });
+    }
     void releaseWakeLock();
   };
 
@@ -299,6 +377,51 @@ export default function MeditateView({
             <span>{m.shortName}</span>
           </button>
         ))}
+      </div>
+
+      <div className="pill-row" aria-label="Controles de áudio da meditação">
+        {mode !== 'silencio' && (
+          <button
+            type="button"
+            className={`pill ${settings.voiceEnabled ? 'pill--calm-active' : ''}`}
+            onClick={() => {
+              const next = !settings.voiceEnabled;
+              if (!next) voiceGuide.stop();
+              onUpdateSettings({ voiceEnabled: next });
+            }}
+          >
+            {settings.voiceEnabled ? <Mic size={14} /> : <MicOff size={14} />}
+            <span>{settings.voiceEnabled ? 'Voz guiada' : 'Olhos abertos'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className={`pill ${
+            settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio'
+              ? 'pill--active'
+              : ''
+          }`}
+          onClick={() => {
+            const nextEnabled = !settings.soundscapeEnabled;
+            onUpdateSettings({
+              soundscapeEnabled: nextEnabled,
+              soundscapePreset:
+                nextEnabled && settings.soundscapePreset === 'silencio'
+                  ? 'caverna'
+                  : settings.soundscapePreset,
+            });
+          }}
+        >
+          <Music size={14} />
+          <span>
+            {settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio'
+              ? settings.soundscapePreset === 'chuva'
+                ? 'Chuva na mata'
+                : 'Caverna'
+              : 'Sem trilha'}
+          </span>
+        </button>
       </div>
 
       <section className="glass-card glass-card--calm meditation-stage">

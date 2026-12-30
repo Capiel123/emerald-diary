@@ -1027,3 +1027,213 @@ input:focus-visible {
 .wrap {
   flex-wrap: wrap;
 }
+
+/* Header active audio button */
+.icon-btn--active {
+  background: rgba(20, 184, 166, 0.2);
+  border-color: rgba(94, 234, 212, 0.45);
+  box-shadow: 0 0 18px -6px rgba(94, 234, 212, 0.55);
+}
+
+/* Settings audio controls */
+.settings-divider {
+  height: 1px;
+  width: 100%;
+  background: rgba(94, 234, 212, 0.1);
+}
+
+.audio-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.audio-slider {
+  flex: 1;
+  max-width: 190px;
+  accent-color: #2dd4bf;
+  cursor: pointer;
+}
+
+/* 2.5D Emerald Cavern Roadmap */
+.roadmap-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.roadmap-frame {
+  position: relative;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background: #04100d;
+  box-shadow:
+    0 20px 44px -18px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(167, 243, 208, 0.12);
+}
+
+.roadmap-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 18px 10px;
+  background: linear-gradient(180deg, rgba(4, 15, 12, 0.88) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.roadmap-tally {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua-300);
+  background: rgba(7, 27, 22, 0.82);
+  border: 1px solid rgba(94, 234, 212, 0.24);
+}
+
+.roadmap-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.roadmap-node {
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-calm);
+}
+
+.roadmap-node:focus-visible {
+  outline: none;
+}
+
+.roadmap-node:hover {
+  opacity: 0.96;
+}
+
+.roadmap-pulse {
+  animation: emeraldNodePulse 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes emeraldNodePulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.12);
+  }
+}
+
+.roadmap-motes {
+  animation: emeraldMotesFloat 7.5s ease-in-out infinite;
+}
+
+@keyframes emeraldMotesFloat {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+}
+
+.roadmap-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 16px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: rgba(6, 22, 18, 0.92);
+  border-top: 1px solid rgba(94, 234, 212, 0.12);
+}
+
+.roadmap-detail {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.roadmap-lore {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.02rem;
+  line-height: 1.4;
+  color: #d1fae5;
+  opacity: 0.92;
+}
+
+.roadmap-science {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(4, 15, 12, 0.56);
+  border: 1px solid rgba(94, 234, 212, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.roadmap-science__title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--calm-300);
+}
+
+.roadmap-science__source {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.roadmap-req {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roadmap-pulse,
+  .roadmap-motes,
+  .spin-slow {
+    animation: none !important;
+  }
+}
+
+.spin-slow {
+  animation: emeraldSpin 1s linear infinite;
+}
+
+@keyframes emeraldSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
