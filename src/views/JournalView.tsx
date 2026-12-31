@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Edit3, Trash2, BookOpenText } from 'lucide-react';
-import type { JournalEntry, JournalTechniqueId, MoodId } from '../types';
-import { MOODS, TECHNIQUES, getMoodById, getTechniqueById } from '../data/prompts';
+import { ChevronDown, ChevronUp, Edit3, Trash2, BookOpenText, Moon } from 'lucide-react';
+import type { JournalEntry, JournalTemplateGroup, MoodId } from '../types';
+import {
+  JOURNAL_TEMPLATE_GROUPS,
+  MOODS,
+  getMoodById,
+  getTechniqueById,
+} from '../data/prompts';
 import { formatDateShort, formatTime } from '../lib/storage';
 import JournalComposer from '../components/JournalComposer';
 
 interface JournalViewProps {
   entries: JournalEntry[];
   initialMood: MoodId | null;
+  chimeEnabled?: boolean;
   onConsumeInitialMood: () => void;
   onSaveEntry: (entry: JournalEntry) => void;
   onDeleteEntry: (id: string) => void;
@@ -16,30 +22,30 @@ interface JournalViewProps {
 export default function JournalView({
   entries,
   initialMood,
+  chimeEnabled = true,
   onConsumeInitialMood,
   onSaveEntry,
   onDeleteEntry,
 }: JournalViewProps) {
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [filterTech, setFilterTech] = useState<JournalTechniqueId | 'all'>('all');
+  const [filterGroup, setFilterGroup] = useState<JournalTemplateGroup | 'all'>('all');
   const [filterMood, setFilterMood] = useState<MoodId | 'all'>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
-      const matchTech = filterTech === 'all' || entry.technique === filterTech;
+      const entryGroup = getTechniqueById(entry.technique).group;
+      const matchGroup = filterGroup === 'all' || entryGroup === filterGroup;
       const matchMood = filterMood === 'all' || entry.mood === filterMood;
-      return matchTech && matchMood;
+      return matchGroup && matchMood;
     });
-  }, [entries, filterTech, filterMood]);
+  }, [entries, filterGroup, filterMood]);
 
   const handleSave = (entry: JournalEntry) => {
     onSaveEntry(entry);
     setEditingEntry(null);
-    if (initialMood) {
-      onConsumeInitialMood();
-    }
+    if (initialMood) onConsumeInitialMood();
     setExpandedId(entry.id);
   };
 
@@ -49,13 +55,14 @@ export default function JournalView({
         <p className="eyebrow">Diário guiado</p>
         <h1 className="display-title">Suas páginas.</h1>
         <p className="muted-copy" style={{ marginTop: 4 }}>
-          Escolha um formato curto ou escreva livremente, sem pressão.
+          Escolha um template curto ou escreva livremente, sem pressão.
         </p>
       </section>
 
       <JournalComposer
         initialMood={initialMood}
         editingEntry={editingEntry}
+        chimeEnabled={chimeEnabled}
         onSave={handleSave}
         onCancel={editingEntry ? () => setEditingEntry(null) : undefined}
       />
@@ -70,22 +77,22 @@ export default function JournalView({
 
         {entries.length > 0 && (
           <div className="stack-sm">
-            <div className="pill-row" aria-label="Filtrar por técnica">
+            <div className="pill-row" aria-label="Filtrar por template">
               <button
                 type="button"
-                className={`pill ${filterTech === 'all' ? 'pill--active' : ''}`}
-                onClick={() => setFilterTech('all')}
+                className={`pill ${filterGroup === 'all' ? 'pill--active' : ''}`}
+                onClick={() => setFilterGroup('all')}
               >
-                Todas
+                Todos
               </button>
-              {TECHNIQUES.map((tech) => (
+              {JOURNAL_TEMPLATE_GROUPS.map((tpl) => (
                 <button
-                  key={tech.id}
+                  key={tpl.id}
                   type="button"
-                  className={`pill ${filterTech === tech.id ? 'pill--active' : ''}`}
-                  onClick={() => setFilterTech(tech.id)}
+                  className={`pill ${filterGroup === tpl.id ? 'pill--active' : ''}`}
+                  onClick={() => setFilterGroup(tpl.id)}
                 >
-                  {tech.shortName}
+                  {tpl.name}
                 </button>
               ))}
             </div>
@@ -114,10 +121,7 @@ export default function JournalView({
         )}
 
         {filteredEntries.length === 0 ? (
-          <div
-            className="glass-card"
-            style={{ textAlign: 'center', padding: '28px 20px' }}
-          >
+          <div className="glass-card" style={{ textAlign: 'center', padding: '28px 20px' }}>
             <BookOpenText size={26} color="#5eead4" style={{ marginBottom: 8, opacity: 0.8 }} />
             <p className="muted-copy" style={{ fontSize: '0.9rem' }}>
               {entries.length === 0
@@ -131,10 +135,15 @@ export default function JournalView({
               const mood = getMoodById(entry.mood);
               const tech = getTechniqueById(entry.technique);
               const isExpanded = expandedId === entry.id;
-              const previewText = entry.prompts[0]?.answer;
+              const isDream = entry.technique === 'sonhos';
+              const previewText = entry.dream?.title || entry.prompts[0]?.answer;
 
               return (
-                <article key={entry.id} className="entry-card">
+                <article
+                  key={entry.id}
+                  className="entry-card"
+                  style={isDream ? { borderColor: 'rgba(125, 211, 252, 0.24)' } : undefined}
+                >
                   <button
                     type="button"
                     className="entry-card__head"
@@ -142,14 +151,16 @@ export default function JournalView({
                   >
                     <div className="entry-card__meta">
                       <div className="entry-mood-badge" aria-hidden="true">
-                        {mood.emoji}
+                        {isDream ? <Moon size={18} color="#93c5fd" /> : mood.emoji}
                       </div>
                       <div>
                         <div className="row" style={{ gap: 8 }}>
                           <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                            {mood.label}
+                            {isDream && entry.dream?.title ? entry.dream.title : mood.label}
                           </span>
-                          <span className="entry-badge">{tech.shortName}</span>
+                          <span className={`entry-badge ${isDream ? 'entry-badge--calm' : ''}`}>
+                            {tech.shortName}
+                          </span>
                         </div>
                         <div className="micro-copy" style={{ marginTop: 2 }}>
                           {formatDateShort(entry.date)} · {formatTime(entry.createdAt)}
@@ -180,22 +191,64 @@ export default function JournalView({
 
                   {isExpanded && (
                     <div className="stack-sm" style={{ paddingTop: 6 }}>
-                      {entry.prompts.length === 0 ? (
-                        <p className="micro-copy" style={{ fontStyle: 'italic' }}>
-                          Check-in rápido apenas com o sentimento do momento.
-                        </p>
-                      ) : (
-                        entry.prompts.map((item) => (
-                          <div key={item.id} className="prompt-card">
-                            <span className="micro-copy" style={{ color: 'var(--aqua-300)' }}>
-                              {item.question}
-                            </span>
-                            <p style={{ margin: 0, fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
-                              {item.answer}
-                            </p>
+                      {entry.dbtCard && (
+                        <div className="prompt-card">
+                          <div className="row wrap" style={{ gap: 12, fontSize: '0.84rem' }}>
+                            <span>Humor: <strong>{entry.dbtCard.mood}/5</strong></span>
+                            <span>Estresse: <strong>{entry.dbtCard.stress}/5</strong></span>
+                            <span>Sono: <strong>{entry.dbtCard.sleep}/5</strong></span>
                           </div>
-                        ))
+                          {entry.dbtCard.skills.length > 0 && (
+                            <div className="tag-wrap">
+                              {entry.dbtCard.skills.map((skill) => (
+                                <span key={skill} className="tag-chip tag-chip--active">
+                                  {skill}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       )}
+
+                      {entry.dream && (
+                        <div className="prompt-card">
+                          <span className="micro-copy" style={{ color: 'var(--calm-300)' }}>
+                            {entry.dream.mode === 'hipnagogico'
+                              ? 'Hipnagógico · Técnica de Dalí'
+                              : 'Registro ao acordar'}
+                          </span>
+                          {entry.dream.atmosphere && (
+                            <p style={{ margin: 0, fontSize: '0.86rem' }}>
+                              <strong>Atmosfera:</strong> {entry.dream.atmosphere}
+                            </p>
+                          )}
+                          {entry.dream.symbols && (
+                            <p style={{ margin: 0, fontSize: '0.86rem' }}>
+                              <strong>Símbolos:</strong> {entry.dream.symbols}
+                            </p>
+                          )}
+                          {entry.dream.states.length > 0 && (
+                            <div className="tag-wrap">
+                              {entry.dream.states.map((st) => (
+                                <span key={st} className="tag-chip tag-chip--active">
+                                  {st}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {entry.prompts.map((item) => (
+                        <div key={item.id} className="prompt-card">
+                          <span className="micro-copy" style={{ color: 'var(--aqua-300)' }}>
+                            {item.question}
+                          </span>
+                          <p style={{ margin: 0, fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
+                            {item.answer}
+                          </p>
+                        </div>
+                      ))}
 
                       {entry.tags.length > 0 && (
                         <div className="tag-wrap">

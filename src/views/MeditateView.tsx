@@ -20,6 +20,10 @@ import {
   Heart,
   LayoutGrid,
   Check,
+  Waves,
+  Repeat,
+  CircleDot,
+  Maximize2,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -31,17 +35,29 @@ import type {
 import {
   BODY_SCAN_CUES,
   BREATH_PATTERNS,
+  MALA_TARGETS,
+  MANTRA_SUGGESTIONS,
   MEDITATION_MODES,
   METTA_CUES,
   MOODS,
   NSDR_CUES,
+  VIPASSANA_INTERVALS,
   WIM_HOF_CONFIG,
   getBreathPatternById,
   getMeditationModeById,
   type BodyScanCue,
 } from '../data/prompts';
 import { createId, toLocalDateKey } from '../lib/storage';
-import { playFinishChime, playSoftCue, playStartChime, playUnlockSparkle } from '../lib/chime';
+import {
+  ensureAudioReady,
+  playFinishChime,
+  playIntervalChime,
+  playMalaTick,
+  playSoftCue,
+  playStartChime,
+  playUnlockSparkle,
+} from '../lib/chime';
+import { HAPTIC_PATTERNS, triggerHaptic } from '../lib/haptics';
 import { voiceGuide } from '../lib/voiceGuide';
 import { soundscape } from '../lib/soundscape';
 
@@ -112,6 +128,17 @@ export default function MeditateView({
   const [wimRecoveryLeft, setWimRecoveryLeft] = useState<number>(WIM_HOF_CONFIG.recoveryHoldSeconds);
   const [wimStartedAt, setWimStartedAt] = useState<number | null>(null);
 
+  // Mantra / Digital Mala, EV wave, Trataka dark focus & Vipassana interval bell
+  const [intervalMinutes, setIntervalMinutes] = useState<number>(3);
+  const [mantraText, setMantraText] = useState<string>(MANTRA_SUGGESTIONS[0]);
+  const [malaTarget, setMalaTarget] = useState<number>(27);
+  const [malaCount, setMalaCount] = useState<number>(0);
+  const [evPosition, setEvPosition] = useState<number>(0.15);
+  const evDirectionRef = useRef<1 | -1>(1);
+  const [tratakaFullscreen, setTratakaFullscreen] = useState(false);
+  const [tratakaHudVisible, setTratakaHudVisible] = useState(true);
+  const lastIntervalMarkRef = useRef<number>(0);
+
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const lastCueIdxRef = useRef<number>(0);
   const lastBreathPhaseRef = useRef<number>(-1);
@@ -138,6 +165,9 @@ export default function MeditateView({
   const activeBreath = getBreathPatternById(breathPatternId);
   const guidedPack = getGuidedCuesForMode(mode);
   const isWimHof = mode === 'wim-hof';
+  const isMantra = mode === 'mantra';
+  const isEv = mode === 'ev';
+  const isTrataka = mode === 'trataka';
 
   const totalSeconds = minutes * 60;
   const elapsedSeconds = Math.max(0, totalSeconds - secondsLeft);
@@ -147,9 +177,11 @@ export default function MeditateView({
       : wimPhase === 'recovery'
         ? (WIM_HOF_CONFIG.recoveryHoldSeconds - wimRecoveryLeft) / WIM_HOF_CONFIG.recoveryHoldSeconds
         : Math.min(1, wimHoldSeconds / 90)
-    : totalSeconds > 0
-      ? elapsedSeconds / totalSeconds
-      : 0;
+    : isMantra
+      ? Math.min(1, malaCount / malaTarget)
+      : totalSeconds > 0
+        ? elapsedSeconds / totalSeconds
+        : 0;
 
   // Guided cue index distributed evenly across session duration
   const activeCueIndex = useMemo(() => {
@@ -217,16 +249,18 @@ export default function MeditateView({
     }
   };
 
-  // Standard timer tick (all non-Wim Hof modes)
+  // Standard timer tick (all non-Wim Hof and non-Mantra modes)
   useEffect(() => {
-    if (status !== 'running' || isWimHof) return;
+    if (status !== 'running' || isWimHof || isMantra) return;
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(id);
           clearIntroTimer();
           setStatus('completed');
+          setTratakaFullscreen(false);
           if (settings.chimeEnabled) playUnlockSparkle();
+          triggerHaptic(HAPTIC_PATTERNS.sessionDone, settings.hapticsEnabled ?? true);
           if (settings.voiceEnabled) {
             void voiceGuide.speakCue('session-end', { volume: settings.voiceVolume });
           }
@@ -237,7 +271,43 @@ export default function MeditateView({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [status, isWimHof, settings.chimeEnabled, settings.voiceEnabled, settings.voiceVolume]);
+  }, [status, isWimHof, isMantra, settings.chimeEnabled, settings.hapticsEnabled, settings.voiceEnabled, settings.voiceVolume]);
+
+  // EV / MBE vertical wave animation + accelerating haptic pulse for eyes-closed practice
+  useEffect(() => {
+    if (status !== 'running' || !isEv) return;
+    const id = window.setInterval(() => {
+      const accelFactor = 1 + Math.min(2.6, progress * 2.8);
+      const step = 0.025 * accelFactor;
+      setEvPosition((prev) => {
+        let next = prev + evDirectionRef.current * step;
+        if (next >= 1) {
+          next = 1;
+          evDirectionRef.current = -1;
+          triggerHaptic(HAPTIC_PATTERNS.evFast, settings.hapticsEnabled ?? true);
+        } else if (next <= 0) {
+          next = 0;
+          evDirectionRef.current = 1;
+          triggerHaptic(HAPTIC_PATTERNS.evFast, settings.hapticsEnabled ?? true);
+        }
+        return next;
+      });
+    }, 90);
+    return () => window.clearInterval(id);
+  }, [status, isEv, progress, settings.hapticsEnabled]);
+
+  // Vipassana / Open Observation interval bell (3 or 5 min)
+  useEffect(() => {
+    if (status !== 'running' || mode !== 'silencio' || intervalMinutes <= 0) return;
+    if (elapsedSeconds <= 0 || elapsedSeconds >= totalSeconds) return;
+    const intervalSec = intervalMinutes * 60;
+    const currentMark = Math.floor(elapsedSeconds / intervalSec);
+    if (currentMark > 0 && currentMark !== lastIntervalMarkRef.current) {
+      lastIntervalMarkRef.current = currentMark;
+      if (settings.chimeEnabled) playIntervalChime();
+      triggerHaptic(HAPTIC_PATTERNS.phaseShift, settings.hapticsEnabled ?? true);
+    }
+  }, [elapsedSeconds, totalSeconds, mode, intervalMinutes, status, settings.chimeEnabled, settings.hapticsEnabled]);
 
   // Wim Hof breathing phase (30 automatic cycles)
   useEffect(() => {
@@ -408,7 +478,10 @@ export default function MeditateView({
     }
     lastCueIdxRef.current = 0;
     lastBreathPhaseRef.current = -1;
+    lastIntervalMarkRef.current = 0;
     setBreathClock(0);
+    setMalaCount(0);
+    setTratakaFullscreen(false);
     setStatus('idle');
   };
 
@@ -422,13 +495,18 @@ export default function MeditateView({
     setSecondsLeft(clamped * 60);
   };
 
-  const handleStart = () => {
+  const handleStart = async () => {
     const startingFresh = status === 'idle' || status === 'completed';
+    await ensureAudioReady();
+
     if (startingFresh) {
       lastCueIdxRef.current = 0;
       lastBreathPhaseRef.current = mode === 'respiracao' ? 0 : -1;
+      lastIntervalMarkRef.current = 0;
       setBreathClock(0);
+      setMalaCount(0);
       if (settings.chimeEnabled) playStartChime();
+      triggerHaptic(HAPTIC_PATTERNS.softTap, settings.hapticsEnabled ?? true);
       if (settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio') {
         soundscape.start(settings.soundscapePreset, settings.soundscapeVolume);
       }
@@ -442,25 +520,48 @@ export default function MeditateView({
         setWimRecoveryLeft(WIM_HOF_CONFIG.recoveryHoldSeconds);
         setWimStartedAt(Date.now());
         if (settings.voiceEnabled) {
+          void voiceGuide.preloadCues(['wim-start', 'wim-hold', 'wim-recover', 'wim-done']);
           void voiceGuide.speakCue('wim-start', { volume: settings.voiceVolume });
         }
       } else {
         setSecondsLeft(minutes * 60);
-        if (settings.voiceEnabled) {
+        if (isTrataka) {
+          setTratakaFullscreen(true);
+          setTratakaHudVisible(true);
+        }
+        if (settings.voiceEnabled && !isMantra && !isTrataka && !isEv) {
           clearIntroTimer();
+          const cuesToPreload = ['session-start'];
+          if (guidedPack) cuesToPreload.push(`${guidedPack.prefix}-0`);
+          await voiceGuide.preloadCues(cuesToPreload);
+          // Speak session-start and queue the first cue so session-start never gets clipped
           void voiceGuide.speakCue('session-start', { volume: settings.voiceVolume });
           if (guidedPack) {
-            introTimerRef.current = window.setTimeout(() => {
-              void voiceGuide.speakCue(`${guidedPack.prefix}-0`, {
-                volume: settings.voiceVolume,
-              });
-            }, 5600);
+            void voiceGuide.speakCue(`${guidedPack.prefix}-0`, {
+              volume: settings.voiceVolume,
+              queue: true,
+            });
           }
         }
       }
     }
     setStatus('running');
     void requestWakeLock();
+  };
+
+  const handleMalaTap = () => {
+    if (status === 'idle') setStatus('running');
+    const next = malaCount + 1;
+    setMalaCount(next);
+    if (next >= malaTarget) {
+      setStatus('completed');
+      if (settings.chimeEnabled) playUnlockSparkle();
+      triggerHaptic(HAPTIC_PATTERNS.malaComplete, settings.hapticsEnabled ?? true);
+      void releaseWakeLock();
+    } else {
+      if (settings.chimeEnabled) playMalaTick();
+      triggerHaptic(HAPTIC_PATTERNS.softTap, settings.hapticsEnabled ?? true);
+    }
   };
 
   const handleWimAdvance = () => {
@@ -509,8 +610,9 @@ export default function MeditateView({
   const handleFinishEarly = () => {
     clearIntroTimer();
     setStatus('completed');
+    setTratakaFullscreen(false);
     if (settings.chimeEnabled) playFinishChime();
-    if (settings.voiceEnabled) {
+    if (settings.voiceEnabled && !isMantra && !isTrataka && !isEv) {
       void voiceGuide.speakCue('session-end', { volume: settings.voiceVolume });
     }
     void releaseWakeLock();
@@ -521,6 +623,8 @@ export default function MeditateView({
     if (isWimHof) {
       const elapsedMs = wimStartedAt ? Date.now() - wimStartedAt : wimRounds * 180_000;
       actualMinutes = Math.max(1, Math.round(elapsedMs / 60_000));
+    } else if (isMantra) {
+      actualMinutes = Math.max(1, Math.round(malaCount / 10));
     } else {
       actualMinutes =
         status === 'completed' && secondsLeft === 0
@@ -535,6 +639,10 @@ export default function MeditateView({
       mode,
       durationMinutes: actualMinutes,
       breathPattern: mode === 'respiracao' ? breathPatternId : undefined,
+      mantraText: isMantra ? mantraText.trim() || undefined : undefined,
+      mantraTarget: isMantra ? malaTarget : undefined,
+      mantraCount: isMantra ? malaCount : undefined,
+      intervalMinutes: mode === 'silencio' && intervalMinutes > 0 ? intervalMinutes : undefined,
       feelingAfter,
     });
     handleReset();
@@ -573,6 +681,9 @@ export default function MeditateView({
     if (id === 'wim-hof') return <Flame size={size} />;
     if (id === 'nsdr') return <Moon size={size} />;
     if (id === 'metta') return <Heart size={size} />;
+    if (id === 'ev') return <Waves size={size} />;
+    if (id === 'mantra') return <Repeat size={size} />;
+    if (id === 'trataka') return <CircleDot size={size} />;
     return <Sparkles size={size} />;
   };
 
@@ -640,7 +751,7 @@ export default function MeditateView({
             type="button"
             className="icon-btn icon-btn--sm"
             aria-label="Trocar ou explorar métodos de meditação"
-            title="Explorar os 6 métodos"
+            title="Explorar todos os métodos"
             disabled={status === 'running' || status === 'paused'}
             style={{ opacity: status === 'running' || status === 'paused' ? 0.42 : 1 }}
             onClick={() => setLibraryOpen(true)}
@@ -723,16 +834,101 @@ export default function MeditateView({
           </div>
         )}
 
-        {status === 'idle' && mode !== 'respiracao' && (
+        {status === 'idle' && mode === 'silencio' && (
+          <div className="pill-scroll" role="group" aria-label="Sino de intervalo">
+            {VIPASSANA_INTERVALS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className={`pill pill--compact ${intervalMinutes === opt.value ? 'pill--calm-active' : ''}`}
+                onClick={() => setIntervalMinutes(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {status === 'idle' && isMantra && (
+          <div className="stack-sm" style={{ width: '100%' }}>
+            <input
+              type="text"
+              className="field-input"
+              placeholder="Seu mantra ou frase curta..."
+              value={mantraText}
+              onChange={(e) => setMantraText(e.target.value)}
+              style={{ textAlign: 'center' }}
+            />
+            <div className="pill-group" role="group" aria-label="Ciclos da mala">
+              {MALA_TARGETS.map((target) => (
+                <button
+                  key={target}
+                  type="button"
+                  className={`pill pill--compact ${malaTarget === target ? 'pill--calm-active' : ''}`}
+                  onClick={() => {
+                    setMalaTarget(target);
+                    setMalaCount(0);
+                  }}
+                >
+                  {target} ciclos
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {status === 'idle' && mode !== 'respiracao' && mode !== 'silencio' && !isMantra && (
           <p className="meditate-hint">
             {isWimHof
               ? 'Sentado ou deitado · nunca na água'
-              : guidedPack
-                ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
-                : 'Silêncio livre com sino suave'}
+              : isEv
+                ? 'Onda vertical estilo MBE · acelera com haptics'
+                : isTrataka
+                  ? 'Tela escura total · ponto esmeralda fixo'
+                  : guidedPack
+                    ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
+                    : 'Silêncio livre com sino suave'}
           </p>
         )}
 
+        {isMantra && status !== 'completed' ? (
+          <div className="stack-sm" style={{ alignItems: 'center' }}>
+            <button
+              type="button"
+              className="mala-orb"
+              onClick={handleMalaTap}
+              aria-label="Contar ciclo do mantra"
+            >
+              <span className="mala-count">{malaCount}</span>
+              <span className="mala-target">de {malaTarget}</span>
+              <span className="micro-copy" style={{ marginTop: 4 }}>
+                toque para contar
+              </span>
+            </button>
+            {mantraText.trim() && (
+              <p className="muted-copy" style={{ fontStyle: 'italic', fontSize: '0.88rem', textAlign: 'center' }}>
+                “{mantraText.trim()}”
+              </p>
+            )}
+          </div>
+        ) : isEv && status !== 'completed' ? (
+          <div className="ev-stage">
+            <div className="ev-track" aria-hidden="true">
+              <div
+                className="ev-pulse"
+                style={{ top: `${Math.round((1 - evPosition) * 142)}px` }}
+              />
+            </div>
+            <div className="orb-center" style={{ width: 158, height: 158 }}>
+              <span className="timer-digits" style={{ fontSize: '2.15rem' }}>
+                {formatTimer(secondsLeft)}
+              </span>
+              <span className="phase-label">
+                {status === 'running' ? 'Acelerando' : 'Onda EV'}
+              </span>
+            </div>
+          </div>
+        ) : (
         <div className="orb-wrap">
           <div
             className={`orb-halo ${mode === 'respiracao' || isWimHof ? 'orb-halo--breathing' : ''}`}
@@ -786,6 +982,7 @@ export default function MeditateView({
             <span className="phase-label">{centerLabel}</span>
           </div>
         </div>
+        )}
 
         {/* Active Cue Card — only during running or paused session */}
         {(status === 'running' || status === 'paused') && guidedPack && (
@@ -825,7 +1022,7 @@ export default function MeditateView({
         )}
 
         {/* Idle presets + Play CTA row */}
-        {status === 'idle' && (
+        {status === 'idle' && !isMantra && (
           <div className="stack-sm" style={{ width: '100%', alignItems: 'center', gap: 12 }}>
             <div className="pill-group" role="group" aria-label={isWimHof ? 'Rodadas' : 'Durações rápidas'}>
               {activeMode.presets.map((preset) => (
@@ -887,12 +1084,40 @@ export default function MeditateView({
           </div>
         )}
 
-        {status === 'running' && (!isWimHof || wimPhase === 'recovery') && (
+        {status === 'running' && isMantra && (
+          <div className="row" style={{ width: '100%' }}>
+            <button type="button" className="btn btn--soft btn--full" onClick={handleFinishEarly}>
+              <span>Concluir mala</span>
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Zerar contador"
+              onClick={handleReset}
+              style={{ flex: '0 0 auto', width: 48, height: 48 }}
+            >
+              <RotateCcw size={18} />
+            </button>
+          </div>
+        )}
+
+        {status === 'running' && !isMantra && (!isWimHof || wimPhase === 'recovery') && (
           <div className="row" style={{ width: '100%' }}>
             <button type="button" className="btn btn--ghost btn--full" onClick={handlePause}>
               <Pause size={18} />
               <span>Pausar</span>
             </button>
+            {isTrataka && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Abrir foco escuro em tela cheia"
+                onClick={() => setTratakaFullscreen(true)}
+                style={{ flex: '0 0 auto', width: 48, height: 48 }}
+              >
+                <Maximize2 size={17} />
+              </button>
+            )}
             <button type="button" className="btn btn--soft" onClick={handleFinishEarly}>
               <span>Concluir</span>
             </button>
@@ -954,6 +1179,35 @@ export default function MeditateView({
           </div>
         )}
       </section>
+
+      {tratakaFullscreen &&
+        createPortal(
+          <div
+            className="trataka-overlay"
+            onClick={() => setTratakaHudVisible((v) => !v)}
+            role="dialog"
+            aria-label="Modo Trataka em tela escura"
+          >
+            <div className="trataka-dot" aria-hidden="true" />
+            <div
+              className="trataka-hud"
+              style={{ opacity: tratakaHudVisible ? 1 : 0.14 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: '0.95rem' }}>
+                {formatTimer(secondsLeft)}
+              </span>
+              <button
+                type="button"
+                className="swap-btn"
+                onClick={() => setTratakaFullscreen(false)}
+              >
+                Sair
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {status === 'idle' && (
         <>

@@ -295,6 +295,7 @@ export default function App() {
           <JournalView
             entries={data.entries}
             initialMood={pendingMood}
+            chimeEnabled={data.settings.chimeEnabled}
             onConsumeInitialMood={() => setPendingMood(null)}
             onSaveEntry={handleSaveEntry}
             onDeleteEntry={handleDeleteEntry}

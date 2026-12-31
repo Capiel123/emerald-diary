@@ -1,6 +1,7 @@
 import type {
   BreathPatternId,
   JournalTechniqueId,
+  JournalTemplateGroup,
   MeditationModeId,
   MoodOption,
 } from '../types';
@@ -16,13 +17,73 @@ export const MOODS: MoodOption[] = [
 
 export const CONTEXT_TAGS = ['Descanso', 'Foco', 'Saúde', 'Relações', 'Ideia', 'Silêncio'];
 
+export const DBT_SKILLS = [
+  'Pausa / STOP',
+  'Pedra cinza',
+  'Ação oposta',
+  'Respiração',
+  'Aceitação radical',
+  'Check the Facts',
+];
+
+export const DREAM_STATES = [
+  'Sonho lúcido',
+  'Hipnagógico',
+  'Recorrente',
+  'Pesadelo',
+  'Vívido',
+  'Simbólico',
+];
+
+export interface TemplateGroupDefinition {
+  id: JournalTemplateGroup;
+  name: string;
+  description: string;
+  defaultTechnique: JournalTechniqueId;
+}
+
+export const JOURNAL_TEMPLATE_GROUPS: TemplateGroupDefinition[] = [
+  {
+    id: 'livre',
+    name: 'Livre',
+    description: 'Check-in rápido, brain dump (timer 5 min), gratidão ou noite estoica.',
+    defaultTechnique: 'checkin',
+  },
+  {
+    id: 'dbt',
+    name: 'DBT',
+    description: 'Check the Facts (fatos vs suposições) ou Diary Card de 0 a 5.',
+    defaultTechnique: 'dbt-facts',
+  },
+  {
+    id: 'tcc',
+    name: 'TCC',
+    description: 'Registro de Pensamentos Disfuncionais (RPD) com visão realista.',
+    defaultTechnique: 'tcc-rpd',
+  },
+  {
+    id: 'sombra',
+    name: 'Sombra',
+    description: 'Psicologia analítica: padrões repetitivos e gatilhos emocionais.',
+    defaultTechnique: 'sombra',
+  },
+  {
+    id: 'sonhos',
+    name: 'Sonhos',
+    description: 'Escrita automática surrealista ao acordar ou hipnagógica (Dalí).',
+    defaultTechnique: 'sonhos',
+  },
+];
+
 export interface TechniqueDefinition {
   id: JournalTechniqueId;
+  group: JournalTemplateGroup;
   name: string;
   shortName: string;
   description: string;
   durationHint: string;
   freeform?: boolean;
+  hasBrainDumpTimer?: boolean;
   defaultPrompts: string[];
   altPrompts: string[][];
 }
@@ -30,9 +91,10 @@ export interface TechniqueDefinition {
 export const TECHNIQUES: TechniqueDefinition[] = [
   {
     id: 'checkin',
+    group: 'livre',
     name: 'Check-in Rápido',
     shortName: 'Check-in',
-    description: 'Três linhas gentis para aliviar a cabeça e seguir o dia.',
+    description: 'Duas linhas gentis para aliviar a cabeça e seguir o dia.',
     durationHint: '1 min',
     defaultPrompts: [
       'O que está ocupando mais espaço na minha mente agora?',
@@ -52,7 +114,26 @@ export const TECHNIQUES: TechniqueDefinition[] = [
     ],
   },
   {
+    id: 'livre',
+    group: 'livre',
+    name: 'Brain Dump / Fluxo Livre',
+    shortName: 'Brain Dump',
+    description: 'Escrita livre sem filtro (psicanálise / desabafo). Timer opcional de 5 min.',
+    durationHint: '5 min opc.',
+    freeform: true,
+    hasBrainDumpTimer: true,
+    defaultPrompts: ['Escreva sem filtro, como vier — sem corrigir nada:'],
+    altPrompts: [
+      [
+        'Escreva sem filtro, como vier — sem corrigir nada:',
+        'Se sua mente pudesse esvaziar tudo por 5 minutos, o que sairia primeiro?',
+        'Anote ideias, tensões soltas ou associações livres:',
+      ],
+    ],
+  },
+  {
     id: 'gratidao',
+    group: 'livre',
     name: '3 Gratidões',
     shortName: 'Gratidão',
     description: 'Treina o olhar para detalhes bons — mesmo em dias comuns.',
@@ -82,6 +163,7 @@ export const TECHNIQUES: TechniqueDefinition[] = [
   },
   {
     id: 'estoico',
+    group: 'livre',
     name: 'Noite Estoica',
     shortName: 'Estoica',
     description: 'Reflexão breve para encerrar o dia com clareza e paz.',
@@ -110,18 +192,90 @@ export const TECHNIQUES: TechniqueDefinition[] = [
     ],
   },
   {
-    id: 'livre',
-    name: 'Mente Livre',
-    shortName: 'Livre',
-    description: 'Espaço aberto para despejar pensamentos sem regras.',
-    durationHint: 'no seu tempo',
-    freeform: true,
-    defaultPrompts: ['Escreva do jeito que vier, uma palavra ou um parágrafo:'],
+    id: 'dbt-facts',
+    group: 'dbt',
+    name: 'DBT · Check the Facts',
+    shortName: 'Fatos',
+    description: 'Separa fatos puros do que a mente inventou para chegar à Mente Sábia.',
+    durationHint: '3 min',
+    defaultPrompts: [
+      'O que aconteceu (apenas fatos puros, como uma câmera filmaria)?',
+      'O que a mente inventou, supôs ou exagerou?',
+      'Resposta equilibrada (Mente Sábia):',
+      'Ação prática ou limite gentil:',
+    ],
+    altPrompts: [[], [], [], []],
+  },
+  {
+    id: 'dbt-card',
+    group: 'dbt',
+    name: 'DBT · Diary Card',
+    shortName: 'Diary Card',
+    description: 'Check-in numérico de 0 a 5 para humor, estresse, sono e habilidades.',
+    durationHint: '1 min',
+    defaultPrompts: ['Observação breve sobre o que ajudou ou pesou hoje (opcional):'],
+    altPrompts: [[]],
+  },
+  {
+    id: 'tcc-rpd',
+    group: 'tcc',
+    name: 'TCC · RPD',
+    shortName: 'RPD',
+    description: 'Registro de Pensamentos Disfuncionais para testar crenças automáticas.',
+    durationHint: '4 min',
+    defaultPrompts: [
+      'Situação (onde, quando, o que disparou):',
+      'Pensamento automático que surgiu:',
+      'Evidências a favor desse pensamento:',
+      'Evidências contra esse pensamento:',
+      'Pensamento alternativo realista:',
+    ],
+    altPrompts: [[], [], [], [], []],
+  },
+  {
+    id: 'sombra',
+    group: 'sombra',
+    name: 'Trabalho de Sombra',
+    shortName: 'Sombra',
+    description: 'Psicologia analítica: padrões repetitivos e gatilhos sem julgamento.',
+    durationHint: '3 min',
+    defaultPrompts: [
+      'O que me incomodou ou disparou uma reação forte hoje?',
+      'Esse padrão já se repetiu antes? De onde ele parece vir?',
+      'Qual necessidade minha estava pedindo atenção ali?',
+    ],
     altPrompts: [
       [
-        'Escreva do jeito que vier, uma palavra ou um parágrafo:',
-        'Se sua mente pudesse desabafar sem filtro por um minuto, o que ela diria?',
-        'Anote ideias, sensações ou qualquer coisa que queira guardar:',
+        'O que me incomodou ou disparou uma reação forte hoje?',
+        'Qual traço em outra pessoa mexeu comigo hoje?',
+        'Em que momento senti vontade de me esconder ou reagir no automático?',
+      ],
+      [
+        'Esse padrão já se repetiu antes? De onde ele parece vir?',
+        'Que papel eu costumo assumir quando me sinto assim?',
+        'O que estou tentando proteger quando reajo desse jeito?',
+      ],
+      [
+        'Qual necessidade minha estava pedindo atenção ali?',
+        'Se essa parte difícil pudesse falar com calma, o que diria?',
+        'Como posso acolher isso com mais consciência na próxima vez?',
+      ],
+    ],
+  },
+  {
+    id: 'sonhos',
+    group: 'sonhos',
+    name: 'Diário de Sonhos',
+    shortName: 'Sonhos',
+    description: 'Escrita automática surrealista ao acordar ou no limite hipnagógico (Dalí).',
+    durationHint: 'rápido',
+    freeform: true,
+    defaultPrompts: ['Descrição livre (antes que a imagem suma):'],
+    altPrompts: [
+      [
+        'Descrição livre (antes que a imagem suma):',
+        'Escrita automática: anote fragmentos, cenas, vozes e cores sem ordem lógica:',
+        'Que imagem surgiu bem na fronteira entre o sono e a vigília?',
       ],
     ],
   },
@@ -162,13 +316,43 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
   },
   {
     id: 'silencio',
-    name: 'Silêncio Livre',
-    shortName: 'Silêncio',
-    description: 'Apenas você, um timer sereno e um sino suave no início e no fim.',
-    scienceNote: 'Fortalece atenção sustentada e percepção de pensamentos.',
+    name: 'Vipassana / Silêncio',
+    shortName: 'Vipassana',
+    description: 'Observação aberta e silêncio livre com sino suave em intervalos opcionais.',
+    scienceNote: 'Fortalece atenção sustentada e percepção de pensamentos sem julgamento.',
     feelingHint: 'Espaço mental mais silencioso — pensamentos vêm e vão sem prender.',
     presets: [5, 10, 15, 20, 30],
     defaultMinutes: 10,
+  },
+  {
+    id: 'ev',
+    name: 'EV / Ondas (MBE)',
+    shortName: 'EV / MBE',
+    description: 'Onda vertical subindo e descendo pelo corpo, acelerando com haptics.',
+    scienceNote: 'Mobilização Básica de Energias (MBE) + interocepção com olhos fechados.',
+    feelingHint: 'Pulso claro percorrendo dos pés à cabeça, gerando foco e vitalidade.',
+    presets: [3, 5, 10, 15],
+    defaultMinutes: 5,
+  },
+  {
+    id: 'mantra',
+    name: 'Mantra · Mala Digital',
+    shortName: 'Mantra',
+    description: 'Repetição de som ou frase curta com contador de 27, 54 ou 108 ciclos.',
+    scienceNote: 'Concentração rítmica (japa) reduz ruminação mental e ancora a atenção.',
+    feelingHint: 'Ritmo estável no corpo e menos ruído nos pensamentos.',
+    presets: [27, 54, 108],
+    defaultMinutes: 5,
+  },
+  {
+    id: 'trataka',
+    name: 'Trataka (Ponto Fixo)',
+    shortName: 'Trataka',
+    description: 'Tela escura total com um ponto esmeralda minimalista pulsando devagar.',
+    scienceNote: 'Prática clássica de foco visual fixo (dharana) que desacelera a distração.',
+    feelingHint: 'Olhar descansado e mente quieta em um único ponto luminoso.',
+    presets: [2, 3, 5, 10],
+    defaultMinutes: 3,
   },
   {
     id: 'wim-hof',
@@ -178,7 +362,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     scienceNote: 'Alcalose respiratória controlada e modulação autonômica (Kox et al., PNAS 2014).',
     feelingHint: 'Leve formigamento, calor no peito e depois uma calma bem alerta.',
     safetyNote: 'Pratique sempre sentado ou deitado. Nunca na água, em pé ou dirigindo.',
-    presets: [1, 2, 3, 4], // Number of rounds!
+    presets: [1, 2, 3, 4],
     defaultMinutes: 3,
   },
   {
@@ -201,6 +385,21 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     presets: [3, 5, 10, 15],
     defaultMinutes: 5,
   },
+];
+
+export const MALA_TARGETS = [27, 54, 108];
+
+export const MANTRA_SUGGESTIONS = [
+  'Inspiro paz, expiro tensão',
+  'Estou aqui, estou em segurança',
+  'Om Mani Padme Hum',
+  'Silêncio e clareza',
+];
+
+export const VIPASSANA_INTERVALS = [
+  { value: 0, label: 'Sem intervalo' },
+  { value: 3, label: 'Sino 3 min' },
+  { value: 5, label: 'Sino 5 min' },
 ];
 
 export interface BodyScanCue {
@@ -295,7 +494,7 @@ export const METTA_CUES: BodyScanCue[] = [
 
 export const WIM_HOF_CONFIG = {
   breathsPerRound: 30,
-  breathCycleMs: 2600, // 1.4s inhale + 1.2s soft exhale
+  breathCycleMs: 2600,
   recoveryHoldSeconds: 15,
 };
 
@@ -417,6 +616,14 @@ export function getMoodById(id: string): MoodOption {
 
 export function getTechniqueById(id: JournalTechniqueId): TechniqueDefinition {
   return TECHNIQUES.find((tech) => tech.id === id) ?? TECHNIQUES[0];
+}
+
+export function getTemplateGroupById(id: JournalTemplateGroup): TemplateGroupDefinition {
+  return JOURNAL_TEMPLATE_GROUPS.find((g) => g.id === id) ?? JOURNAL_TEMPLATE_GROUPS[0];
+}
+
+export function getTechniquesByGroup(group: JournalTemplateGroup): TechniqueDefinition[] {
+  return TECHNIQUES.filter((tech) => tech.group === group);
 }
 
 export function getMeditationModeById(id: MeditationModeId): MeditationModeDefinition {

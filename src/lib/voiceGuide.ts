@@ -1,4 +1,5 @@
 import { BODY_SCAN_CUES, METTA_CUES, NSDR_CUES } from '../data/prompts';
+import { ensureAudioReady } from './chime';
 
 export interface VoiceCueScript {
   id: string;
@@ -8,9 +9,12 @@ export interface VoiceCueScript {
 
 /**
  * Complete PT-BR script used for guided meditation audio.
- * Pre-generated MP3 files live in `public/audio/voice/<file>` and are
- * indexed in `public/audio/voice/manifest.json`.
- * For any cue without an MP3, the app falls back to Web Speech API (pt-BR).
+ * Pre-generated Gemini TTS MP3 files live in `public/audio/voice/<file>`
+ * and are indexed in `public/audio/voice/manifest.json`.
+ *
+ * Audio playback uses decoded Web Audio AudioBuffers with a small pre-roll
+ * offset and an in-memory cache so the opening syllables never clip on mobile.
+ * Falls back to HTMLAudioElement or Web Speech API (pt-BR) if unavailable.
  */
 export const VOICE_SCRIPT: VoiceCueScript[] = [
   {
@@ -23,21 +27,9 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
     file: 'session-end.mp3',
     text: 'Aos poucos, traga a atenção de volta ao ambiente. Abra os olhos no seu tempo.',
   },
-  {
-    id: 'breath-in',
-    file: 'breath-in.mp3',
-    text: 'Inspire.',
-  },
-  {
-    id: 'breath-hold',
-    file: 'breath-hold.mp3',
-    text: 'Segure.',
-  },
-  {
-    id: 'breath-out',
-    file: 'breath-out.mp3',
-    text: 'Expire devagar.',
-  },
+  { id: 'breath-in', file: 'breath-in.mp3', text: 'Inspire.' },
+  { id: 'breath-hold', file: 'breath-hold.mp3', text: 'Segure.' },
+  { id: 'breath-out', file: 'breath-out.mp3', text: 'Expire devagar.' },
   {
     id: 'wim-start',
     file: 'wim-start.mp3',
@@ -80,14 +72,24 @@ type SpeakingListener = (speaking: boolean) => void;
 class VoiceGuide {
   private manifestLoaded = false;
   private availableFiles = new Set<string>();
+  private bufferCache = new Map<string, AudioBuffer>();
+  private currentSource: AudioBufferSourceNode | null = null;
   private currentAudio: HTMLAudioElement | null = null;
   private speakingListener: SpeakingListener | null = null;
+  private isPlaying = false;
+  private queue: Array<{
+    cueId: string;
+    volume: number;
+    fallbackText?: string;
+    rate?: number;
+  }> = [];
 
   public onSpeakingChange(listener: SpeakingListener | null) {
     this.speakingListener = listener;
   }
 
   private emitSpeaking(speaking: boolean) {
+    this.isPlaying = speaking;
     this.speakingListener?.(speaking);
   }
 
@@ -106,7 +108,47 @@ class VoiceGuide {
     }
   }
 
+  /** Pre-decode key cues right before a session starts to eliminate start lag/cutoffs */
+  public async preloadCues(cueIds: string[]): Promise<void> {
+    await this.preloadManifest();
+    const ctx = await ensureAudioReady();
+    if (!ctx) return;
+    await Promise.all(
+      cueIds.map(async (id) => {
+        const script = VOICE_SCRIPT.find((item) => item.id === id);
+        if (!script || !this.availableFiles.has(script.file)) return;
+        await this.loadBuffer(ctx, script.file);
+      })
+    );
+  }
+
+  private async loadBuffer(ctx: AudioContext, file: string): Promise<AudioBuffer | null> {
+    const cached = this.bufferCache.get(file);
+    if (cached) return cached;
+    try {
+      const res = await fetch(`./audio/voice/${file}`);
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr);
+      this.bufferCache.set(file, decoded);
+      return decoded;
+    } catch {
+      return null;
+    }
+  }
+
   public stop(): void {
+    this.queue = [];
+    if (this.currentSource) {
+      try {
+        this.currentSource.onended = null;
+        this.currentSource.stop();
+        this.currentSource.disconnect();
+      } catch {
+        // Ignore already-stopped source
+      }
+      this.currentSource = null;
+    }
     if (this.currentAudio) {
       this.currentAudio.pause();
       this.currentAudio.currentTime = 0;
@@ -120,6 +162,15 @@ class VoiceGuide {
       }
     }
     this.emitSpeaking(false);
+  }
+
+  private flushNext(): void {
+    const next = this.queue.shift();
+    if (!next) {
+      this.emitSpeaking(false);
+      return;
+    }
+    void this.playNow(next.cueId, next);
   }
 
   private pickPortugueseVoice(): SpeechSynthesisVoice | null {
@@ -140,7 +191,10 @@ class VoiceGuide {
   }
 
   private speakWithTTS(text: string, volume: number, rate: number): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      this.flushNext();
+      return;
+    }
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -153,36 +207,68 @@ class VoiceGuide {
       if (voice) utterance.voice = voice;
 
       utterance.onstart = () => this.emitSpeaking(true);
-      utterance.onend = () => this.emitSpeaking(false);
-      utterance.onerror = () => this.emitSpeaking(false);
+      utterance.onend = () => this.flushNext();
+      utterance.onerror = () => this.flushNext();
 
       window.speechSynthesis.speak(utterance);
     } catch {
-      this.emitSpeaking(false);
+      this.flushNext();
     }
   }
 
-  public async speakCue(
+  private async playNow(
     cueId: string,
     options: { volume: number; fallbackText?: string; rate?: number }
   ): Promise<void> {
-    if (options.volume <= 0.01) return;
-    await this.preloadManifest();
-
     const script = VOICE_SCRIPT.find((item) => item.id === cueId);
     const text = options.fallbackText ?? script?.text;
-    if (!text) return;
-
-    this.stop();
+    if (!text) {
+      this.flushNext();
+      return;
+    }
 
     if (script && this.availableFiles.has(script.file)) {
+      const ctx = await ensureAudioReady();
+      if (ctx) {
+        const buffer = await this.loadBuffer(ctx, script.file);
+        if (buffer) {
+          try {
+            const source = ctx.createBufferSource();
+            const gain = ctx.createGain();
+            source.buffer = buffer;
+
+            const startAt = ctx.currentTime + 0.08;
+            const targetVol = Math.min(1, Math.max(0, options.volume));
+            gain.gain.setValueAtTime(0.001, startAt);
+            gain.gain.linearRampToValueAtTime(targetVol, startAt + 0.035);
+
+            source.connect(gain);
+            gain.connect(ctx.destination);
+            source.onended = () => {
+              if (this.currentSource === source) {
+                this.currentSource = null;
+                this.flushNext();
+              }
+            };
+            this.currentSource = source;
+            this.emitSpeaking(true);
+            source.start(startAt);
+            return;
+          } catch {
+            this.currentSource = null;
+          }
+        }
+      }
+
+      // Fallback HTMLAudioElement if AudioContext decoding isn't available
       try {
         const audio = new Audio(`./audio/voice/${script.file}`);
+        audio.preload = 'auto';
         audio.volume = Math.min(1, Math.max(0, options.volume));
         audio.onplay = () => this.emitSpeaking(true);
         audio.onended = () => {
           this.currentAudio = null;
-          this.emitSpeaking(false);
+          this.flushNext();
         };
         audio.onerror = () => {
           this.currentAudio = null;
@@ -197,6 +283,27 @@ class VoiceGuide {
     }
 
     this.speakWithTTS(text, options.volume, options.rate ?? 0.88);
+  }
+
+  public async speakCue(
+    cueId: string,
+    options: { volume: number; fallbackText?: string; rate?: number; queue?: boolean }
+  ): Promise<void> {
+    if (options.volume <= 0.01) return;
+    await this.preloadManifest();
+
+    if (options.queue && this.isPlaying) {
+      this.queue.push({
+        cueId,
+        volume: options.volume,
+        fallbackText: options.fallbackText,
+        rate: options.rate,
+      });
+      return;
+    }
+
+    this.stop();
+    await this.playNow(cueId, options);
   }
 }
 

@@ -1,6 +1,17 @@
 export type MoodId = 'sereno' | 'grato' | 'leve' | 'pensativo' | 'cansado' | 'ansioso';
 
-export type JournalTechniqueId = 'checkin' | 'gratidao' | 'estoico' | 'livre';
+export type JournalTemplateGroup = 'livre' | 'dbt' | 'tcc' | 'sombra' | 'sonhos';
+
+export type JournalTechniqueId =
+  | 'checkin'
+  | 'gratidao'
+  | 'estoico'
+  | 'livre'
+  | 'dbt-facts'
+  | 'dbt-card'
+  | 'tcc-rpd'
+  | 'sombra'
+  | 'sonhos';
 
 export type MeditationModeId =
   | 'body-scan'
@@ -8,7 +19,10 @@ export type MeditationModeId =
   | 'silencio'
   | 'wim-hof'
   | 'nsdr'
-  | 'metta';
+  | 'metta'
+  | 'mantra'
+  | 'ev'
+  | 'trataka';
 
 export type BreathPatternId =
   | '4-7-8'
@@ -33,6 +47,21 @@ export interface PromptAnswer {
   answer: string;
 }
 
+export interface DbtCardData {
+  mood: number; // 0-5
+  stress: number; // 0-5
+  sleep: number; // 0-5
+  skills: string[];
+}
+
+export interface DreamMetaData {
+  mode: 'acordar' | 'hipnagogico';
+  title: string;
+  atmosphere: string;
+  symbols: string;
+  states: string[];
+}
+
 export interface JournalEntry {
   id: string;
   date: string; // Local YYYY-MM-DD
@@ -42,6 +71,8 @@ export interface JournalEntry {
   technique: JournalTechniqueId;
   tags: string[];
   prompts: PromptAnswer[];
+  dbtCard?: DbtCardData;
+  dream?: DreamMetaData;
 }
 
 export interface MeditationSession {
@@ -51,6 +82,10 @@ export interface MeditationSession {
   mode: MeditationModeId;
   durationMinutes: number;
   breathPattern?: BreathPatternId;
+  mantraText?: string;
+  mantraTarget?: number;
+  mantraCount?: number;
+  intervalMinutes?: number;
   feelingAfter?: MoodId;
   note?: string;
   manual?: boolean;
@@ -61,6 +96,7 @@ export type SoundscapePresetId = 'silencio' | 'caverna' | 'chuva' | 'marrom';
 export interface AppSettings {
   chimeEnabled: boolean;
   voiceEnabled: boolean;
+  hapticsEnabled?: boolean;
   soundscapeEnabled: boolean;
   soundscapePreset: SoundscapePresetId;
   soundscapeVolume: number; // 0..1
