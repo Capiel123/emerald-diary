@@ -416,6 +416,16 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     presets: [2, 3, 5, 10],
     defaultMinutes: 3,
   },
+  {
+    id: 'senso',
+    name: 'Foco Sensorial',
+    shortName: 'Sensorial',
+    description: 'Atenção ao tato, calor e ritmo do corpo, sem pressa e sem cobrança de resultado.',
+    scienceNote: 'Baseado no Sensate Focus (Masters & Johnson) e interocepção (Brotto et al.) para desligar a autocrítica.',
+    feelingHint: 'Menos cobrança mental, corpo mais solto e percepção física mais nítida.',
+    presets: [5, 10, 15, 20],
+    defaultMinutes: 10,
+  },
 ];
 
 export const MALA_TARGETS = [27, 54, 108];
@@ -589,6 +599,29 @@ export const CONFIDENCE_CUES: BodyScanCue[] = [
   {
     area: 'Pronto para Ir',
     instruction: 'Mantenha o olhar tranquilo e entre no lugar um passo de cada vez, no seu tempo.',
+  },
+];
+
+export const SENSO_CUES: BodyScanCue[] = [
+  {
+    area: 'Desligar o Relógio',
+    instruction: 'Solte qualquer expectativa de ritmo ou resultado. Por agora, o único convite é sentir o corpo sem pressa.',
+  },
+  {
+    area: 'Saída da Cabeça',
+    instruction: 'Se surgir algum pensamento avaliando como você está indo, reconheça com leveza e volte para as sensações físicas.',
+  },
+  {
+    area: 'Calor & Textura',
+    instruction: 'Observe o calor da pele, a pressão do toque e os detalhes suaves do contato. Apenas perceba, sem julgar.',
+  },
+  {
+    area: 'Respiração Ampla',
+    instruction: 'Solte a mandíbula, o abdômen e a região pélvica ao expirar. Deixe a respiração ficar livre e natural.',
+  },
+  {
+    area: 'Permanência Leve',
+    instruction: 'Continue acompanhando o que o corpo sente momento a momento, com curiosidade e calma.',
   },
 ];
 

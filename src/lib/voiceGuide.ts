@@ -4,6 +4,7 @@ import {
   METTA_CUES,
   NSDR_CUES,
   ROUTINE_CUES,
+  SENSO_CUES,
   WALKING_CUES,
 } from '../data/prompts';
 import { ensureAudioReady } from './chime';
@@ -85,6 +86,11 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
   ...CONFIDENCE_CUES.map((cue, idx) => ({
     id: `conf-${idx}`,
     file: `conf-${idx}.mp3`,
+    text: `${cue.area}. ${cue.instruction}`,
+  })),
+  ...SENSO_CUES.map((cue, idx) => ({
+    id: `senso-${idx}`,
+    file: `senso-${idx}.mp3`,
     text: `${cue.area}. ${cue.instruction}`,
   })),
 ];

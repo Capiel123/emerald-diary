@@ -27,6 +27,7 @@ import {
   Footprints,
   Droplets,
   Compass,
+  Feather,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -46,6 +47,7 @@ import {
   MOODS,
   NSDR_CUES,
   ROUTINE_CUES,
+  SENSO_CUES,
   VIPASSANA_INTERVALS,
   WALKING_CUES,
   WIM_HOF_CONFIG,
@@ -96,6 +98,7 @@ function getGuidedCuesForMode(mode: MeditationModeId): { cues: BodyScanCue[]; pr
   if (mode === 'caminhada') return { cues: WALKING_CUES, prefix: 'walk' };
   if (mode === 'rotina') return { cues: ROUTINE_CUES, prefix: 'routine' };
   if (mode === 'confianca') return { cues: CONFIDENCE_CUES, prefix: 'conf' };
+  if (mode === 'senso') return { cues: SENSO_CUES, prefix: 'senso' };
   return null;
 }
 
@@ -696,6 +699,7 @@ export default function MeditateView({
     if (id === 'caminhada') return <Footprints size={size} />;
     if (id === 'rotina') return <Droplets size={size} />;
     if (id === 'confianca') return <Compass size={size} />;
+    if (id === 'senso') return <Feather size={size} />;
     return <Sparkles size={size} />;
   };
 
@@ -903,9 +907,11 @@ export default function MeditateView({
                       ? 'Banho, louça ou tarefa repetitiva'
                       : mode === 'confianca'
                         ? 'Ônibus, Uber ou antes de entrar'
-                        : guidedPack
-                          ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
-                          : 'Silêncio livre com sino suave'}
+                        : mode === 'senso'
+                          ? 'Sem meta · apenas sensação e presença'
+                          : guidedPack
+                            ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
+                            : 'Silêncio livre com sino suave'}
           </p>
         )}
 
