@@ -399,7 +399,7 @@ export default function MeditateView({
     settings.voiceVolume,
   ]);
 
-  // Guided cue transitions (Body Scan, NSDR, Metta)
+  // Guided cue transitions (Body Scan, NSDR, Metta, Walk, Routine, Confidence, Sensory)
   useEffect(() => {
     if (status !== 'running' || !guidedPack) return;
     if (activeCueIndex !== lastCueIdxRef.current) {
@@ -408,6 +408,8 @@ export default function MeditateView({
       if (settings.voiceEnabled) {
         void voiceGuide.speakCue(`${guidedPack.prefix}-${activeCueIndex}`, {
           volume: settings.voiceVolume,
+          queue: true,
+          gapBeforeMs: 1400,
         });
       }
     }
@@ -444,6 +446,8 @@ export default function MeditateView({
         }
       }
       if (!settings.voiceEnabled) return;
+      // Never interrupt an in-flight cue during fast breath transitions (e.g. 1s sigh top-off)
+      if (voiceGuide.isBusy()) return;
       const cueId =
         breathCycle.cue === 'in'
           ? 'breath-in'
@@ -533,7 +537,10 @@ export default function MeditateView({
         setWimStartedAt(Date.now());
         if (settings.voiceEnabled) {
           void voiceGuide.preloadCues(['wim-start', 'wim-hold', 'wim-recover', 'wim-done']);
-          void voiceGuide.speakCue('wim-start', { volume: settings.voiceVolume });
+          void voiceGuide.speakSequence(['wim-start'], {
+            volume: settings.voiceVolume,
+            initialDelayMs: 900,
+          });
         }
       } else {
         setSecondsLeft(minutes * 60);
@@ -543,15 +550,30 @@ export default function MeditateView({
         }
         if (settings.voiceEnabled && !isMantra && !isTrataka && !isEv) {
           clearIntroTimer();
-          const cuesToPreload = ['session-start'];
-          if (guidedPack) cuesToPreload.push(`${guidedPack.prefix}-0`);
-          await voiceGuide.preloadCues(cuesToPreload);
-          // Speak session-start and queue the first cue so session-start never gets clipped
-          void voiceGuide.speakCue('session-start', { volume: settings.voiceVolume });
-          if (guidedPack) {
-            void voiceGuide.speakCue(`${guidedPack.prefix}-0`, {
+          if (mode === 'respiracao') {
+            // Skip 7s session-start on breathwork so the first breath cycle never gets overlapped
+            await voiceGuide.preloadCues(['breath-in', 'breath-hold', 'breath-out']);
+            void voiceGuide.speakSequence(['breath-in'], {
               volume: settings.voiceVolume,
-              queue: true,
+              initialDelayMs: 700,
+              rate: 0.9,
+            });
+          } else if (guidedPack) {
+            const sequence =
+              minutes >= 3
+                ? ['session-start', `${guidedPack.prefix}-0`]
+                : [`${guidedPack.prefix}-0`];
+            await voiceGuide.preloadCues(sequence);
+            void voiceGuide.speakSequence(sequence, {
+              volume: settings.voiceVolume,
+              initialDelayMs: 1200,
+              gapMs: 2200,
+            });
+          } else {
+            await voiceGuide.preloadCues(['session-start']);
+            void voiceGuide.speakSequence(['session-start'], {
+              volume: settings.voiceVolume,
+              initialDelayMs: 1200,
             });
           }
         }

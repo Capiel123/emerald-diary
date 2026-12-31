@@ -105,20 +105,54 @@ class VoiceGuide {
   private currentAudio: HTMLAudioElement | null = null;
   private speakingListener: SpeakingListener | null = null;
   private isPlaying = false;
+  private playbackToken = 0;
+  private gapTimer: number | null = null;
+  private unduckTimer: number | null = null;
   private queue: Array<{
     cueId: string;
     volume: number;
     fallbackText?: string;
     rate?: number;
+    gapBeforeMs?: number;
   }> = [];
 
   public onSpeakingChange(listener: SpeakingListener | null) {
     this.speakingListener = listener;
   }
 
+  public isBusy(): boolean {
+    return this.isPlaying || this.queue.length > 0 || this.gapTimer !== null;
+  }
+
+  private clearTimers(): void {
+    if (this.gapTimer !== null) {
+      window.clearTimeout(this.gapTimer);
+      this.gapTimer = null;
+    }
+    if (this.unduckTimer !== null) {
+      window.clearTimeout(this.unduckTimer);
+      this.unduckTimer = null;
+    }
+  }
+
   private emitSpeaking(speaking: boolean) {
     this.isPlaying = speaking;
-    this.speakingListener?.(speaking);
+    if (speaking) {
+      if (this.unduckTimer !== null) {
+        window.clearTimeout(this.unduckTimer);
+        this.unduckTimer = null;
+      }
+      this.speakingListener?.(true);
+    } else if (this.queue.length === 0 && this.gapTimer === null) {
+      // Gentle release hold so background music doesn't pump between closely spaced phrases
+      if (this.unduckTimer !== null) window.clearTimeout(this.unduckTimer);
+      this.unduckTimer = window.setTimeout(() => {
+        this.unduckTimer = null;
+        if (!this.isPlaying && this.queue.length === 0 && this.gapTimer === null) {
+          this.speakingListener?.(false);
+        }
+      }, 450);
+    }
   }
 
   public async preloadManifest(): Promise<void> {
@@ -166,7 +200,9 @@ class VoiceGuide {
   }
 
   public stop(): void {
+    this.playbackToken += 1;
     this.queue = [];
+    this.clearTimers();
     if (this.currentSource) {
       try {
         this.currentSource.onended = null;
@@ -178,6 +214,8 @@ class VoiceGuide {
       this.currentSource = null;
     }
     if (this.currentAudio) {
+      this.currentAudio.onended = null;
+      this.currentAudio.onerror = null;
       this.currentAudio.pause();
       this.currentAudio.currentTime = 0;
       this.currentAudio = null;
@@ -189,16 +227,29 @@ class VoiceGuide {
         // Ignore
       }
     }
-    this.emitSpeaking(false);
+    this.isPlaying = false;
+    this.speakingListener?.(false);
   }
 
-  private flushNext(): void {
+  private flushNext(token: number): void {
+    if (token !== this.playbackToken) return;
     const next = this.queue.shift();
     if (!next) {
       this.emitSpeaking(false);
       return;
     }
-    void this.playNow(next.cueId, next);
+    const gap = Math.max(0, next.gapBeforeMs ?? 0);
+    if (gap > 0) {
+      // Keep ducking engaged through short inter-cue gaps
+      this.isPlaying = false;
+      this.gapTimer = window.setTimeout(() => {
+        this.gapTimer = null;
+        if (token !== this.playbackToken) return;
+        void this.playNow(next.cueId, next, token);
+      }, gap);
+    } else {
+      void this.playNow(next.cueId, next, token);
+    }
   }
 
   private pickPortugueseVoice(): SpeechSynthesisVoice | null {
@@ -218,9 +269,10 @@ class VoiceGuide {
     return pool[0];
   }
 
-  private speakWithTTS(text: string, volume: number, rate: number): void {
+  private speakWithTTS(text: string, volume: number, rate: number, token: number): void {
+    if (token !== this.playbackToken) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      this.flushNext();
+      this.flushNext(token);
       return;
     }
     try {
@@ -234,48 +286,55 @@ class VoiceGuide {
       const voice = this.pickPortugueseVoice();
       if (voice) utterance.voice = voice;
 
-      utterance.onstart = () => this.emitSpeaking(true);
-      utterance.onend = () => this.flushNext();
-      utterance.onerror = () => this.flushNext();
+      utterance.onstart = () => {
+        if (token === this.playbackToken) this.emitSpeaking(true);
+      };
+      utterance.onend = () => this.flushNext(token);
+      utterance.onerror = () => this.flushNext(token);
 
+      this.emitSpeaking(true);
       window.speechSynthesis.speak(utterance);
     } catch {
-      this.flushNext();
+      this.flushNext(token);
     }
   }
 
   private async playNow(
     cueId: string,
-    options: { volume: number; fallbackText?: string; rate?: number }
+    options: { volume: number; fallbackText?: string; rate?: number },
+    token: number
   ): Promise<void> {
+    if (token !== this.playbackToken) return;
     const script = VOICE_SCRIPT.find((item) => item.id === cueId);
     const text = options.fallbackText ?? script?.text;
     if (!text) {
-      this.flushNext();
+      this.flushNext(token);
       return;
     }
 
     if (script && this.availableFiles.has(script.file)) {
       const ctx = await ensureAudioReady();
+      if (token !== this.playbackToken) return;
       if (ctx) {
         const buffer = await this.loadBuffer(ctx, script.file);
+        if (token !== this.playbackToken) return;
         if (buffer) {
           try {
             const source = ctx.createBufferSource();
             const gain = ctx.createGain();
             source.buffer = buffer;
 
-            const startAt = ctx.currentTime + 0.08;
+            const startAt = ctx.currentTime + 0.1;
             const targetVol = Math.min(1, Math.max(0, options.volume));
             gain.gain.setValueAtTime(0.001, startAt);
-            gain.gain.linearRampToValueAtTime(targetVol, startAt + 0.035);
+            gain.gain.linearRampToValueAtTime(targetVol, startAt + 0.04);
 
             source.connect(gain);
             gain.connect(ctx.destination);
             source.onended = () => {
               if (this.currentSource === source) {
                 this.currentSource = null;
-                this.flushNext();
+                this.flushNext(token);
               }
             };
             this.currentSource = source;
@@ -288,21 +347,30 @@ class VoiceGuide {
         }
       }
 
+      if (token !== this.playbackToken) return;
+
       // Fallback HTMLAudioElement if AudioContext decoding isn't available
       try {
         const audio = new Audio(`./audio/voice/${script.file}`);
         audio.preload = 'auto';
         audio.volume = Math.min(1, Math.max(0, options.volume));
-        audio.onplay = () => this.emitSpeaking(true);
+        audio.onplay = () => {
+          if (token === this.playbackToken) this.emitSpeaking(true);
+        };
         audio.onended = () => {
-          this.currentAudio = null;
-          this.flushNext();
+          if (this.currentAudio === audio) {
+            this.currentAudio = null;
+            this.flushNext(token);
+          }
         };
         audio.onerror = () => {
-          this.currentAudio = null;
-          this.speakWithTTS(text, options.volume, options.rate ?? 0.88);
+          if (this.currentAudio === audio) {
+            this.currentAudio = null;
+            this.speakWithTTS(text, options.volume, options.rate ?? 0.88, token);
+          }
         };
         this.currentAudio = audio;
+        this.emitSpeaking(true);
         await audio.play();
         return;
       } catch {
@@ -310,28 +378,79 @@ class VoiceGuide {
       }
     }
 
-    this.speakWithTTS(text, options.volume, options.rate ?? 0.88);
+    this.speakWithTTS(text, options.volume, options.rate ?? 0.88, token);
   }
 
   public async speakCue(
     cueId: string,
-    options: { volume: number; fallbackText?: string; rate?: number; queue?: boolean }
+    options: {
+      volume: number;
+      fallbackText?: string;
+      rate?: number;
+      queue?: boolean;
+      gapBeforeMs?: number;
+    }
   ): Promise<void> {
     if (options.volume <= 0.01) return;
-    await this.preloadManifest();
 
-    if (options.queue && this.isPlaying) {
+    if (options.queue && this.isBusy()) {
       this.queue.push({
         cueId,
         volume: options.volume,
         fallbackText: options.fallbackText,
         rate: options.rate,
+        gapBeforeMs: options.gapBeforeMs ?? 1200,
       });
+      await this.preloadManifest();
       return;
     }
 
     this.stop();
-    await this.playNow(cueId, options);
+    const token = this.playbackToken;
+    // Mark busy synchronously BEFORE any await so concurrent calls cannot race
+    this.isPlaying = true;
+    this.speakingListener?.(true);
+    await this.preloadManifest();
+    if (token !== this.playbackToken) return;
+    await this.playNow(cueId, options, token);
+  }
+
+  /**
+   * Plays a sequence of cues atomically with natural breathing gaps between them
+   * and an optional initial delay so the opening chime rings cleanly first.
+   */
+  public async speakSequence(
+    cueIds: string[],
+    options: { volume: number; initialDelayMs?: number; gapMs?: number; rate?: number }
+  ): Promise<void> {
+    if (options.volume <= 0.01 || cueIds.length === 0) return;
+
+    this.stop();
+    const token = this.playbackToken;
+    const initialDelay = Math.max(0, options.initialDelayMs ?? 0);
+    const gapMs = Math.max(0, options.gapMs ?? 1800);
+
+    // Pre-mark busy synchronously before awaiting manifest/buffer decode
+    this.isPlaying = initialDelay === 0;
+    this.queue = cueIds.slice(initialDelay > 0 ? 0 : 1).map((id, i) => ({
+      cueId: id,
+      volume: options.volume,
+      rate: options.rate,
+      gapBeforeMs: initialDelay > 0 && i === 0 ? 0 : gapMs,
+    }));
+
+    await this.preloadManifest();
+    if (token !== this.playbackToken) return;
+
+    if (initialDelay > 0) {
+      this.gapTimer = window.setTimeout(() => {
+        this.gapTimer = null;
+        if (token !== this.playbackToken) return;
+        this.flushNext(token);
+      }, initialDelay);
+    } else {
+      await this.playNow(cueIds[0], options, token);
+    }
   }
 }
 

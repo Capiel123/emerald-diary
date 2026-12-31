@@ -881,7 +881,7 @@ class EmeraldSoundscape {
     if (!this.ctx || !this.duckGain) return;
     const now = this.ctx.currentTime;
     this.duckGain.gain.cancelScheduledValues(now);
-    this.duckGain.gain.setTargetAtTime(ducked ? 0.36 : 1.0, now, ducked ? 0.18 : 0.45);
+    this.duckGain.gain.setTargetAtTime(ducked ? 0.28 : 1.0, now, ducked ? 0.2 : 0.75);
   }
 }
 
