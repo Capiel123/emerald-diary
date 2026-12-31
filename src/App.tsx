@@ -45,6 +45,7 @@ export default function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
   const [tab, setTab] = useState<TabId>('home');
   const [pendingMood, setPendingMood] = useState<MoodId | null>(null);
+  const [pendingJournalDate, setPendingJournalDate] = useState<string | null>(null);
   const [pendingMeditationMode, setPendingMeditationMode] = useState<MeditationModeId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -295,8 +296,10 @@ export default function App() {
           <JournalView
             entries={data.entries}
             initialMood={pendingMood}
+            targetDate={pendingJournalDate}
             chimeEnabled={data.settings.chimeEnabled}
             onConsumeInitialMood={() => setPendingMood(null)}
+            onConsumeTargetDate={() => setPendingJournalDate(null)}
             onSaveEntry={handleSaveEntry}
             onDeleteEntry={handleDeleteEntry}
           />
@@ -328,6 +331,10 @@ export default function App() {
             entries={data.entries}
             meditations={data.meditations}
             onDeleteMeditation={handleDeleteMeditation}
+            onWriteForDate={(dateKey) => {
+              setPendingJournalDate(dateKey);
+              setTab('journal');
+            }}
           />
         )}
       </main>

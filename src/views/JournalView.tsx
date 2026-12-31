@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Edit3, Trash2, BookOpenText, Moon } from 'lucide-react';
+import { ChevronDown, ChevronUp, Edit3, Trash2, BookOpenText, Moon, Sparkles, X } from 'lucide-react';
 import type { JournalEntry, JournalTemplateGroup, MoodId } from '../types';
 import {
   JOURNAL_TEMPLATE_GROUPS,
   MOODS,
+  getActiveYearEndWindow,
   getMoodById,
   getTechniqueById,
 } from '../data/prompts';
@@ -13,8 +14,10 @@ import JournalComposer from '../components/JournalComposer';
 interface JournalViewProps {
   entries: JournalEntry[];
   initialMood: MoodId | null;
+  targetDate?: string | null;
   chimeEnabled?: boolean;
   onConsumeInitialMood: () => void;
+  onConsumeTargetDate?: () => void;
   onSaveEntry: (entry: JournalEntry) => void;
   onDeleteEntry: (id: string) => void;
 }
@@ -22,8 +25,10 @@ interface JournalViewProps {
 export default function JournalView({
   entries,
   initialMood,
+  targetDate,
   chimeEnabled = true,
   onConsumeInitialMood,
+  onConsumeTargetDate,
   onSaveEntry,
   onDeleteEntry,
 }: JournalViewProps) {
@@ -32,6 +37,35 @@ export default function JournalView({
   const [filterGroup, setFilterGroup] = useState<JournalTemplateGroup | 'all'>('all');
   const [filterMood, setFilterMood] = useState<MoodId | 'all'>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [composerGroup, setComposerGroup] = useState<JournalTemplateGroup | null>(null);
+
+  const yearEndYear = useMemo(() => getActiveYearEndWindow(), []);
+  const dismissKey = yearEndYear ? `emerald-diary:dismiss-yearend:${yearEndYear}` : null;
+  const [yearEndDismissed, setYearEndDismissed] = useState<boolean>(() => {
+    if (!dismissKey || typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(dismissKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const hasYearEndEntry = useMemo(
+    () =>
+      yearEndYear !== null &&
+      entries.some((e) => e.technique === 'retrospectiva-ano' && e.yearEndYear === yearEndYear),
+    [entries, yearEndYear]
+  );
+
+  const handleDismissYearEnd = () => {
+    setYearEndDismissed(true);
+    if (dismissKey) {
+      try {
+        window.localStorage.setItem(dismissKey, '1');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
 
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
@@ -46,6 +80,7 @@ export default function JournalView({
     onSaveEntry(entry);
     setEditingEntry(null);
     if (initialMood) onConsumeInitialMood();
+    if (targetDate) onConsumeTargetDate?.();
     setExpandedId(entry.id);
   };
 
@@ -59,10 +94,50 @@ export default function JournalView({
         </p>
       </section>
 
+      {yearEndYear !== null && !yearEndDismissed && !hasYearEndEntry && !editingEntry && (
+        <aside className="yearend-banner" aria-label={`Retrospectiva de ${yearEndYear}`}>
+          <div style={{ minWidth: 0 }}>
+            <p className="yearend-banner__title">
+              ✦ Seu fechamento de {yearEndYear}
+            </p>
+            <p className="yearend-banner__sub">
+              5 perguntas leves — disponível até 14 de janeiro, sem pressa.
+            </p>
+          </div>
+          <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="swap-btn"
+              style={{
+                color: '#fef3c7',
+                borderColor: 'rgba(251, 191, 36, 0.42)',
+                background: 'rgba(245, 158, 11, 0.2)',
+              }}
+              onClick={() => setComposerGroup('ano')}
+            >
+              <span>Começar</span>
+            </button>
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              aria-label="Dispensar aviso de fim de ano"
+              onClick={handleDismissYearEnd}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </aside>
+      )}
+
       <JournalComposer
         initialMood={initialMood}
+        initialGroup={composerGroup}
+        targetDate={targetDate}
+        yearEndYear={yearEndYear}
         editingEntry={editingEntry}
         chimeEnabled={chimeEnabled}
+        onConsumeInitialGroup={() => setComposerGroup(null)}
+        onConsumeTargetDate={onConsumeTargetDate}
         onSave={handleSave}
         onCancel={editingEntry ? () => setEditingEntry(null) : undefined}
       />
@@ -136,12 +211,13 @@ export default function JournalView({
               const tech = getTechniqueById(entry.technique);
               const isExpanded = expandedId === entry.id;
               const isDream = entry.technique === 'sonhos';
+              const isYearEnd = entry.technique === 'retrospectiva-ano';
               const previewText = entry.dream?.title || entry.prompts[0]?.answer;
 
               return (
                 <article
                   key={entry.id}
-                  className="entry-card"
+                  className={`entry-card ${isYearEnd ? 'entry-card--yearend' : ''}`}
                   style={isDream ? { borderColor: 'rgba(125, 211, 252, 0.24)' } : undefined}
                 >
                   <button
@@ -151,19 +227,43 @@ export default function JournalView({
                   >
                     <div className="entry-card__meta">
                       <div className="entry-mood-badge" aria-hidden="true">
-                        {isDream ? <Moon size={18} color="#93c5fd" /> : mood.emoji}
+                        {isYearEnd ? (
+                          <Sparkles size={18} color="#fde68a" />
+                        ) : isDream ? (
+                          <Moon size={18} color="#93c5fd" />
+                        ) : (
+                          mood.emoji
+                        )}
                       </div>
                       <div>
-                        <div className="row" style={{ gap: 8 }}>
+                        <div className="row wrap" style={{ gap: 6 }}>
                           <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                            {isDream && entry.dream?.title ? entry.dream.title : mood.label}
+                            {isYearEnd
+                              ? `Retrospectiva ${entry.yearEndYear ?? ''}`.trim()
+                              : isDream && entry.dream?.title
+                                ? entry.dream.title
+                                : mood.label}
                           </span>
-                          <span className={`entry-badge ${isDream ? 'entry-badge--calm' : ''}`}>
-                            {tech.shortName}
+                          <span
+                            className={`entry-badge ${
+                              isYearEnd
+                                ? 'entry-badge--yearend'
+                                : isDream
+                                  ? 'entry-badge--calm'
+                                  : ''
+                            }`}
+                          >
+                            {isYearEnd && entry.yearEndYear ? `✦ ${entry.yearEndYear}` : tech.shortName}
                           </span>
+                          {entry.retroactive && (
+                            <span className="entry-badge entry-badge--retro">retroativo</span>
+                          )}
                         </div>
                         <div className="micro-copy" style={{ marginTop: 2 }}>
                           {formatDateShort(entry.date)} · {formatTime(entry.createdAt)}
+                          {entry.retroactive && entry.loggedAt
+                            ? ` · escrito em ${new Date(entry.loggedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}`
+                            : ''}
                         </div>
                       </div>
                     </div>

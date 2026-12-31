@@ -1,6 +1,15 @@
-export type MoodId = 'sereno' | 'grato' | 'leve' | 'pensativo' | 'cansado' | 'ansioso';
+export type MoodId =
+  | 'sereno'
+  | 'grato'
+  | 'leve'
+  | 'pensativo'
+  | 'cansado'
+  | 'ansioso'
+  | 'animado'
+  | 'focado'
+  | 'triste';
 
-export type JournalTemplateGroup = 'livre' | 'dbt' | 'tcc' | 'sombra' | 'sonhos';
+export type JournalTemplateGroup = 'livre' | 'dbt' | 'tcc' | 'sombra' | 'sonhos' | 'ano';
 
 export type JournalTechniqueId =
   | 'checkin'
@@ -11,7 +20,8 @@ export type JournalTechniqueId =
   | 'dbt-card'
   | 'tcc-rpd'
   | 'sombra'
-  | 'sonhos';
+  | 'sonhos'
+  | 'retrospectiva-ano';
 
 export type MeditationModeId =
   | 'body-scan'
@@ -68,9 +78,12 @@ export interface DreamMetaData {
 
 export interface JournalEntry {
   id: string;
-  date: string; // Local YYYY-MM-DD
+  date: string; // Local YYYY-MM-DD (data do registro ou dia retroativo escolhido)
   createdAt: string; // ISO
   updatedAt: string; // ISO
+  loggedAt?: string; // ISO real em que a nota foi salva (quando retroativa)
+  retroactive?: boolean;
+  yearEndYear?: number; // Ex.: 2026 para o card especial de fim de ano
   mood: MoodId;
   technique: JournalTechniqueId;
   tags: string[];

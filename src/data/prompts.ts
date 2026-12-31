@@ -10,9 +10,12 @@ export const MOODS: MoodOption[] = [
   { id: 'sereno', emoji: '😌', label: 'Sereno', tint: '#34d399' },
   { id: 'grato', emoji: '🌿', label: 'Grato', tint: '#2dd4bf' },
   { id: 'leve', emoji: '✨', label: 'Leve', tint: '#7dd3fc' },
-  { id: 'pensativo', emoji: '🌙', label: 'Pensativo', tint: '#38bdf8' },
+  { id: 'animado', emoji: '🌟', label: 'Animado', tint: '#6ee7b7' },
+  { id: 'focado', emoji: '🎯', label: 'Focado', tint: '#38bdf8' },
+  { id: 'pensativo', emoji: '🌙', label: 'Pensativo', tint: '#818cf8' },
   { id: 'cansado', emoji: '🫧', label: 'Cansado', tint: '#5eead4' },
   { id: 'ansioso', emoji: '🌊', label: 'Agitado', tint: '#93c5fd' },
+  { id: 'triste', emoji: '🌧️', label: 'Triste', tint: '#94a3b8' },
 ];
 
 export const CONTEXT_TAGS = ['Descanso', 'Foco', 'Saúde', 'Relações', 'Ideia', 'Silêncio'];
@@ -72,6 +75,12 @@ export const JOURNAL_TEMPLATE_GROUPS: TemplateGroupDefinition[] = [
     name: 'Sonhos',
     description: 'Escrita automática surrealista ao acordar ou hipnagógica (Dalí).',
     defaultTechnique: 'sonhos',
+  },
+  {
+    id: 'ano',
+    name: 'Fim de Ano',
+    description: 'Retrospectiva anual curta com escrita expressiva, autocompaixão e intenção.',
+    defaultTechnique: 'retrospectiva-ano',
   },
 ];
 
@@ -276,6 +285,43 @@ export const TECHNIQUES: TechniqueDefinition[] = [
         'Descrição livre (antes que a imagem suma):',
         'Escrita automática: anote fragmentos, cenas, vozes e cores sem ordem lógica:',
         'Que imagem surgiu bem na fronteira entre o sono e a vigília?',
+      ],
+    ],
+  },
+  {
+    id: 'retrospectiva-ano',
+    group: 'ano',
+    name: 'Retrospectiva do Ano',
+    shortName: 'Fim de Ano',
+    description: '5 perguntas curtas com base em escrita expressiva (Pennebaker), autocompaixão e intenção para o próximo ciclo.',
+    durationHint: '5 min',
+    defaultPrompts: [
+      '2 ou 3 momentos deste ano que merecem ficar guardados:',
+      'O que mais pesou — e o que você aprendeu atravessando isso?',
+      'Pelo que você quer agradecer a si mesmo ao fechar este ciclo?',
+      'Qual hábito, pressão ou preocupação você escolhe deixar para trás?',
+      'Uma palavra ou direção simples para guiar o próximo ano:',
+    ],
+    altPrompts: [
+      [
+        '2 ou 3 momentos deste ano que merecem ficar guardados:',
+        'Qual memória pequena te fez sentir mais você mesmo este ano?',
+      ],
+      [
+        'O que mais pesou — e o que você aprendeu atravessando isso?',
+        'Qual desafio te surpreendeu pela forma como você lidou?',
+      ],
+      [
+        'Pelo que você quer agradecer a si mesmo ao fechar este ciclo?',
+        'O que você conquistou mesmo sem muita gente notar?',
+      ],
+      [
+        'Qual hábito, pressão ou preocupação você escolhe deixar para trás?',
+        'O que deixou de fazer sentido e pode ficar neste ano?',
+      ],
+      [
+        'Uma palavra ou direção simples para guiar o próximo ano:',
+        'Como você gostaria de se sentir na maior parte do próximo ano?',
       ],
     ],
   },
@@ -624,6 +670,41 @@ export const SENSO_CUES: BodyScanCue[] = [
     instruction: 'Continue acompanhando o que o corpo sente momento a momento, com curiosidade e calma.',
   },
 ];
+
+export const EV_CUES: BodyScanCue[] = [
+  {
+    area: 'Esfera de Energia',
+    instruction: 'Solte o corpo e feche os olhos. Sinta uma esfera de energia serena no topo da cabeça.',
+  },
+  {
+    area: 'Descida & Subida',
+    instruction: 'Leve essa energia devagar até os pés e suba de volta pela cabeça, acompanhando o pulso.',
+  },
+  {
+    area: 'Fluidez Natural',
+    instruction: 'Deixe o ritmo ganhar fluidez. Subindo e descendo sem esforço, soltando qualquer tensão.',
+  },
+  {
+    area: 'Aceleração Suave',
+    instruction: 'Acelere suavemente no ritmo das vibrações. Mantenha a mente tranquila e o corpo presente.',
+  },
+  {
+    area: 'Acomodação',
+    instruction: 'Aos poucos desacelere o movimento. Deixe a energia se acomodar pelo corpo inteiro em calma.',
+  },
+];
+
+/**
+ * Returns the year to reflect on when inside the gentle year-end window:
+ * Dec 15–31 (current year) or Jan 1–14 (previous year — 2 weeks after New Year).
+ */
+export function getActiveYearEndWindow(date = new Date()): number | null {
+  const month = date.getMonth(); // 0 = Jan, 11 = Dec
+  const day = date.getDate();
+  if (month === 11 && day >= 15) return date.getFullYear();
+  if (month === 0 && day <= 14) return date.getFullYear() - 1;
+  return null;
+}
 
 export const WIM_HOF_CONFIG = {
   breathsPerRound: 30,

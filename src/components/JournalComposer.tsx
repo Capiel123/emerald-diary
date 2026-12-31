@@ -35,8 +35,13 @@ import { playFinishChime } from '../lib/chime';
 
 interface JournalComposerProps {
   initialMood?: MoodId | null;
+  initialGroup?: JournalTemplateGroup | null;
+  targetDate?: string | null;
+  yearEndYear?: number | null;
   editingEntry?: JournalEntry | null;
   chimeEnabled?: boolean;
+  onConsumeInitialGroup?: () => void;
+  onConsumeTargetDate?: () => void;
   onSave: (entry: JournalEntry) => void;
   onCancel?: () => void;
 }
@@ -72,16 +77,23 @@ function buildInitialPrompts(techId: JournalTechniqueId): PromptAnswer[] {
 
 export default function JournalComposer({
   initialMood,
+  initialGroup,
+  targetDate,
+  yearEndYear,
   editingEntry,
   chimeEnabled = true,
+  onConsumeInitialGroup,
+  onConsumeTargetDate,
   onSave,
   onCancel,
 }: JournalComposerProps) {
   const initialTech = editingEntry?.technique ?? 'checkin';
   const [group, setGroup] = useState<JournalTemplateGroup>(
-    editingEntry ? getTechniqueById(editingEntry.technique).group : 'livre'
+    editingEntry ? getTechniqueById(editingEntry.technique).group : initialGroup ?? 'livre'
   );
-  const [technique, setTechnique] = useState<JournalTechniqueId>(initialTech);
+  const [technique, setTechnique] = useState<JournalTechniqueId>(
+    editingEntry ? initialTech : initialGroup ? getTemplateGroupById(initialGroup).defaultTechnique : initialTech
+  );
   const [mood, setMood] = useState<MoodId>(editingEntry?.mood ?? initialMood ?? 'sereno');
   const [tags, setTags] = useState<string[]>(editingEntry?.tags ?? []);
   const [promptIndexes, setPromptIndexes] = useState<number[]>([]);
@@ -109,6 +121,17 @@ export default function JournalComposer({
   useEffect(() => {
     if (initialMood && !editingEntry) setMood(initialMood);
   }, [initialMood, editingEntry]);
+
+  useEffect(() => {
+    if (initialGroup && !editingEntry) {
+      const nextTech = getTemplateGroupById(initialGroup).defaultTechnique;
+      setGroup(initialGroup);
+      setTechnique(nextTech);
+      setPrompts(buildInitialPrompts(nextTech));
+      setPromptIndexes([]);
+      onConsumeInitialGroup?.();
+    }
+  }, [initialGroup, editingEntry, onConsumeInitialGroup]);
 
   useEffect(() => {
     if (editingEntry) {
@@ -153,10 +176,14 @@ export default function JournalComposer({
     return () => recognitionRef.current?.stop();
   }, []);
 
+  const todayKey = toLocalDateKey();
   const activeTech = getTechniqueById(technique);
   const groupTechniques = getTechniquesByGroup(group);
   const isDream = technique === 'sonhos';
   const isDbtCard = technique === 'dbt-card';
+  const isYearEnd = technique === 'retrospectiva-ano';
+  const resolvedDate = editingEntry?.date ?? targetDate ?? todayKey;
+  const isRetroactive = !editingEntry && resolvedDate !== todayKey;
 
   const handleSelectGroup = (nextGroup: JournalTemplateGroup) => {
     setGroup(nextGroup);
@@ -245,9 +272,12 @@ export default function JournalComposer({
 
     onSave({
       id: editingEntry?.id ?? createId('j'),
-      date: editingEntry?.date ?? toLocalDateKey(),
+      date: resolvedDate,
       createdAt: editingEntry?.createdAt ?? now,
       updatedAt: now,
+      retroactive: editingEntry?.retroactive ?? (isRetroactive ? true : undefined),
+      loggedAt: editingEntry?.loggedAt ?? (isRetroactive ? now : undefined),
+      yearEndYear: isYearEnd ? (editingEntry?.yearEndYear ?? yearEndYear ?? new Date().getFullYear()) : undefined,
       mood,
       technique,
       tags,
@@ -264,6 +294,7 @@ export default function JournalComposer({
     });
 
     if (!editingEntry) {
+      if (isRetroactive) onConsumeTargetDate?.();
       setTags([]);
       setPrompts(buildInitialPrompts(technique));
       setPromptIndexes([]);
@@ -282,25 +313,65 @@ export default function JournalComposer({
 
   return (
     <form
-      className={`glass-card stack-md ${isDream ? 'glass-card--dream' : 'glass-card--emerald'}`}
+      className={`glass-card stack-md ${
+        isYearEnd
+          ? 'glass-card--yearend'
+          : isDream
+            ? 'glass-card--dream'
+            : 'glass-card--emerald'
+      }`}
       onSubmit={handleSubmit}
     >
       <div className="row-between">
         <div>
-          <p className="eyebrow" style={{ marginBottom: 2, color: isDream ? '#7dd3fc' : undefined }}>
-            {editingEntry ? 'Editando página' : 'Nova página'}
+          <p
+            className="eyebrow"
+            style={{
+              marginBottom: 2,
+              color: isYearEnd ? '#fde68a' : isDream ? '#7dd3fc' : undefined,
+            }}
+          >
+            {editingEntry
+              ? 'Editando página'
+              : isYearEnd
+                ? `Edição especial · ${yearEndYear ?? new Date().getFullYear()}`
+                : isRetroactive
+                  ? `Retroativo · ${resolvedDate.split('-').reverse().join('/')}`
+                  : 'Nova página'}
           </p>
           <h2 className="section-title row" style={{ gap: 8 }}>
             {isDream && <Moon size={18} color="#93c5fd" />}
             <span>{activeTech.name}</span>
           </h2>
         </div>
-        {onCancel && (
-          <button type="button" className="icon-btn" aria-label="Cancelar" onClick={onCancel}>
+        {(onCancel || isRetroactive) && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Cancelar"
+            onClick={() => {
+              if (onCancel) onCancel();
+              else onConsumeTargetDate?.();
+            }}
+          >
             <X size={18} />
           </button>
         )}
       </div>
+
+      {isRetroactive && (
+        <div
+          className="prompt-card"
+          style={{
+            padding: '8px 12px',
+            borderColor: 'rgba(125, 211, 252, 0.28)',
+            fontSize: '0.78rem',
+            color: 'rgba(186, 230, 253, 0.92)',
+          }}
+        >
+          Registrando memória de <strong>{resolvedDate.split('-').reverse().join('/')}</strong> — será marcada como feita depois da data real.
+        </div>
+      )}
 
       <div className="pill-row" role="tablist" aria-label="Templates de diário">
         {JOURNAL_TEMPLATE_GROUPS.map((tpl) => (
@@ -310,7 +381,11 @@ export default function JournalComposer({
             role="tab"
             aria-selected={group === tpl.id}
             className={`pill ${
-              group === tpl.id ? (tpl.id === 'sonhos' ? 'pill--calm-active' : 'pill--active') : ''
+              group === tpl.id
+                ? tpl.id === 'sonhos'
+                  ? 'pill--calm-active'
+                  : 'pill--active'
+                : ''
             }`}
             onClick={() => handleSelectGroup(tpl.id)}
           >
@@ -320,15 +395,16 @@ export default function JournalComposer({
       </div>
 
       {groupTechniques.length > 1 && (
-        <div className="pill-row" aria-label="Submodo do template" style={{ marginTop: -6 }}>
+        <div className="submode-row" aria-label="Submodo do template" style={{ marginTop: -4 }}>
           {groupTechniques.map((tech) => (
             <button
               key={tech.id}
               type="button"
-              className={`tag-chip ${technique === tech.id ? 'tag-chip--active' : ''}`}
+              className={`submode-chip ${technique === tech.id ? 'submode-chip--active' : ''}`}
               onClick={() => handleSelectTechnique(tech.id)}
             >
-              {tech.shortName} · <span style={{ opacity: 0.72 }}>{tech.durationHint}</span>
+              <span>{tech.shortName}</span>
+              <span className="submode-chip__time">{tech.durationHint}</span>
             </button>
           ))}
         </div>

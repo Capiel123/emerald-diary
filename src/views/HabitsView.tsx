@@ -16,6 +16,7 @@ interface HabitsViewProps {
   entries: JournalEntry[];
   meditations: MeditationSession[];
   onDeleteMeditation: (id: string) => void;
+  onWriteForDate?: (dateKey: string) => void;
 }
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -24,6 +25,7 @@ export default function HabitsView({
   entries,
   meditations,
   onDeleteMeditation,
+  onWriteForDate,
 }: HabitsViewProps) {
   const todayKey = toLocalDateKey();
   const [cursor, setCursor] = useState(() => {
@@ -257,6 +259,16 @@ export default function HabitsView({
             </p>
             <h2 className="section-title">{formatDateShort(selectedDay)}</h2>
           </div>
+          {onWriteForDate && selectedDay <= todayKey && (
+            <button
+              type="button"
+              className="swap-btn"
+              onClick={() => onWriteForDate(selectedDay)}
+            >
+              <BookOpen size={13} />
+              <span>{selectedDay === todayKey ? 'Escrever hoje' : 'Escrever neste dia'}</span>
+            </button>
+          )}
         </div>
 
         {selectedEntries.length === 0 && selectedMeditations.length === 0 ? (
@@ -271,12 +283,17 @@ export default function HabitsView({
               return (
                 <div key={entry.id} className="prompt-card">
                   <div className="row-between">
-                    <div className="row">
+                    <div className="row wrap" style={{ gap: 6 }}>
                       <BookOpen size={15} color="#6ee7b7" />
                       <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>
                         {mood.emoji} {mood.label}
                       </span>
-                      <span className="entry-badge">{tech.shortName}</span>
+                      <span className={`entry-badge ${entry.technique === 'retrospectiva-ano' ? 'entry-badge--yearend' : ''}`}>
+                        {entry.yearEndYear ? `✦ ${entry.yearEndYear}` : tech.shortName}
+                      </span>
+                      {entry.retroactive && (
+                        <span className="entry-badge entry-badge--retro">retroativo</span>
+                      )}
                     </div>
                     <span className="micro-copy">{formatTime(entry.createdAt)}</span>
                   </div>

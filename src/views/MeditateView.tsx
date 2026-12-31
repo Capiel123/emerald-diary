@@ -40,6 +40,7 @@ import {
   BODY_SCAN_CUES,
   BREATH_PATTERNS,
   CONFIDENCE_CUES,
+  EV_CUES,
   MALA_TARGETS,
   MANTRA_SUGGESTIONS,
   MEDITATION_MODES,
@@ -99,6 +100,7 @@ function getGuidedCuesForMode(mode: MeditationModeId): { cues: BodyScanCue[]; pr
   if (mode === 'rotina') return { cues: ROUTINE_CUES, prefix: 'routine' };
   if (mode === 'confianca') return { cues: CONFIDENCE_CUES, prefix: 'conf' };
   if (mode === 'senso') return { cues: SENSO_CUES, prefix: 'senso' };
+  if (mode === 'ev') return { cues: EV_CUES, prefix: 'ev' };
   return null;
 }
 
@@ -548,7 +550,7 @@ export default function MeditateView({
           setTratakaFullscreen(true);
           setTratakaHudVisible(true);
         }
-        if (settings.voiceEnabled && !isMantra && !isTrataka && !isEv) {
+        if (settings.voiceEnabled && !isMantra && !isTrataka) {
           clearIntroTimer();
           if (mode === 'respiracao') {
             // Skip 7s session-start on breathwork so the first breath cycle never gets overlapped
@@ -595,6 +597,18 @@ export default function MeditateView({
     } else {
       if (settings.chimeEnabled) playMalaTick();
       triggerHaptic(HAPTIC_PATTERNS.softTap, settings.hapticsEnabled ?? true);
+      if (settings.voiceEnabled && !voiceGuide.isBusy()) {
+        const idx = MANTRA_SUGGESTIONS.indexOf(mantraText);
+        if (idx >= 0) {
+          void voiceGuide.speakCue(`mantra-${idx}`, { volume: settings.voiceVolume });
+        } else {
+          void voiceGuide.speakCue('mantra-custom', {
+            volume: settings.voiceVolume,
+            fallbackText: mantraText,
+            rate: 0.85,
+          });
+        }
+      }
     }
   };
 

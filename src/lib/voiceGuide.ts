@@ -1,6 +1,8 @@
 import {
   BODY_SCAN_CUES,
   CONFIDENCE_CUES,
+  EV_CUES,
+  MANTRA_SUGGESTIONS,
   METTA_CUES,
   NSDR_CUES,
   ROUTINE_CUES,
@@ -92,6 +94,16 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
     id: `senso-${idx}`,
     file: `senso-${idx}.mp3`,
     text: `${cue.area}. ${cue.instruction}`,
+  })),
+  ...EV_CUES.map((cue, idx) => ({
+    id: `ev-${idx}`,
+    file: `ev-${idx}.mp3`,
+    text: `${cue.area}. ${cue.instruction}`,
+  })),
+  ...MANTRA_SUGGESTIONS.map((phrase, idx) => ({
+    id: `mantra-${idx}`,
+    file: `mantra-${idx}.mp3`,
+    text: phrase,
   })),
 ];
 

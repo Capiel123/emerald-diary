@@ -1,4 +1,4 @@
-const CACHE_NAME = 'emerald-diary-v12';
+const CACHE_NAME = 'emerald-diary-v13';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,6 +20,15 @@ const APP_SHELL = [
   './audio/voice/conf-2.mp3',
   './audio/voice/conf-3.mp3',
   './audio/voice/conf-4.mp3',
+  './audio/voice/ev-0.mp3',
+  './audio/voice/ev-1.mp3',
+  './audio/voice/ev-2.mp3',
+  './audio/voice/ev-3.mp3',
+  './audio/voice/ev-4.mp3',
+  './audio/voice/mantra-0.mp3',
+  './audio/voice/mantra-1.mp3',
+  './audio/voice/mantra-2.mp3',
+  './audio/voice/mantra-3.mp3',
   './audio/voice/metta-0.mp3',
   './audio/voice/metta-1.mp3',
   './audio/voice/metta-2.mp3',
