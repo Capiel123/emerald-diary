@@ -1,6 +1,8 @@
-import type { AppData, JournalEntry, MeditationSession } from '../types';
+import type { AppData, JournalEntry, MeditationModeId, MeditationSession } from '../types';
 
 const STORAGE_KEY = 'emerald-diary:v1';
+
+const DEFAULT_PINNED_MODES: MeditationModeId[] = ['body-scan', 'respiracao', 'silencio'];
 
 export const DEFAULT_DATA: AppData = {
   version: 1,
@@ -15,6 +17,7 @@ export const DEFAULT_DATA: AppData = {
     voiceVolume: 0.9,
     defaultDuration: 5,
     preferredBreathPattern: 'quadrada',
+    pinnedMeditationModes: DEFAULT_PINNED_MODES,
   },
 };
 
@@ -66,6 +69,14 @@ export function createId(prefix: string): string {
 }
 
 const VALID_SOUNDSCAPES = new Set(['silencio', 'caverna', 'chuva', 'marrom']);
+const VALID_MEDITATION_MODES = new Set<MeditationModeId>([
+  'body-scan',
+  'respiracao',
+  'silencio',
+  'wim-hof',
+  'nsdr',
+  'metta',
+]);
 
 function normalizeSettings(partial?: Partial<AppData['settings']>): AppData['settings'] {
   const merged = {
@@ -75,6 +86,16 @@ function normalizeSettings(partial?: Partial<AppData['settings']>): AppData['set
   if (!VALID_SOUNDSCAPES.has(merged.soundscapePreset)) {
     merged.soundscapePreset = 'caverna';
   }
+  const uniquePinned = Array.isArray(merged.pinnedMeditationModes)
+    ? Array.from(new Set(merged.pinnedMeditationModes)).filter((id): id is MeditationModeId =>
+        VALID_MEDITATION_MODES.has(id as MeditationModeId)
+      )
+    : [];
+  for (const fallback of DEFAULT_PINNED_MODES) {
+    if (uniquePinned.length >= 3) break;
+    if (!uniquePinned.includes(fallback)) uniquePinned.push(fallback);
+  }
+  merged.pinnedMeditationModes = uniquePinned.slice(0, 3);
   return merged;
 }
 

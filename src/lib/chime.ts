@@ -72,3 +72,11 @@ export function playFinishChime(): void {
 export function playSoftCue(): void {
   playTone(528, 0.9, 0.045, 0);
 }
+
+/** Delicate rising crystal chime for unlocked crystals & celebratory taps */
+export function playUnlockSparkle(): void {
+  playTone(528, 1.1, 0.06, 0);
+  playTone(659.25, 1.2, 0.055, 0.08);
+  playTone(792, 1.5, 0.05, 0.16);
+  playTone(1056, 1.8, 0.035, 0.25);
+}

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, Compass, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import type { JournalEntry, MeditationSession } from '../types';
+import { Sparkles, Compass, ChevronLeft, ChevronRight, X, Play } from 'lucide-react';
+import type { JournalEntry, MeditationModeId, MeditationSession } from '../types';
+import { getMeditationModeById } from '../data/prompts';
+import { playUnlockSparkle } from '../lib/chime';
 import {
   ROADMAP_MINERALS,
   computeRoadmapProgress,
@@ -10,6 +12,7 @@ import {
 interface EmeraldRoadmapProps {
   meditations: MeditationSession[];
   entries: JournalEntry[];
+  onStartMode?: (mode: MeditationModeId) => void;
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
@@ -225,7 +228,11 @@ function MineralNodeArt({
   );
 }
 
-export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapProps) {
+export default function EmeraldRoadmap({
+  meditations,
+  entries,
+  onStartMode,
+}: EmeraldRoadmapProps) {
   const layerBgRef = useRef<HTMLDivElement | null>(null);
   const layerMidRef = useRef<HTMLDivElement | null>(null);
   const layerFgRef = useRef<HTMLDivElement | null>(null);
@@ -236,11 +243,20 @@ export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapP
   );
 
   const [notebookId, setNotebookId] = useState<string | null>(null);
+  const [burstState, setBurstState] = useState<{ id: string; key: number } | null>(null);
 
   const selectedIndex = notebookId
     ? Math.max(0, ROADMAP_MINERALS.findIndex((m) => m.id === notebookId))
     : 0;
   const selected = notebookId ? ROADMAP_MINERALS[selectedIndex] : null;
+
+  const handleStationTap = (mineral: RoadmapMineral, isUnlocked: boolean) => {
+    setBurstState({ id: mineral.id, key: Date.now() });
+    if (isUnlocked) {
+      playUnlockSparkle();
+    }
+    setNotebookId(mineral.id);
+  };
 
   // Lightweight 60fps scroll-linked parallax (zero React re-renders)
   useEffect(() => {
@@ -490,6 +506,18 @@ export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapP
                   opacity="0.78"
                   className="cavern-vein-progress"
                 />
+                {/* Traveling subtle energy shimmer along the vein */}
+                <path
+                  d={veinPath}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  pathLength="1"
+                  strokeDasharray="0.06 0.94"
+                  opacity="0.75"
+                  className="cavern-vein-pulse"
+                />
               </>
             )}
           </svg>
@@ -503,6 +531,10 @@ export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapP
               : isCurrent
                 ? 'current'
                 : 'locked';
+            const showBurst = burstState?.id === mineral.id;
+            const ringR = 46;
+            const ringCirc = 2 * Math.PI * ringR;
+            const ringOffset = ringCirc * (1 - Math.max(0.06, progress.progressToNext));
 
             return (
               <button
@@ -516,9 +548,69 @@ export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapP
                 aria-label={`${mineral.mineralName}: ${mineral.title} (${
                   isUnlocked ? 'despertado' : isCurrent ? 'próximo objetivo' : 'em repouso'
                 })`}
-                onClick={() => setNotebookId(mineral.id)}
+                onClick={() => handleStationTap(mineral, isUnlocked)}
               >
                 <div className="cavern-station__gem-wrap">
+                  {/* Duolingo-style circular progress ring on the current station */}
+                  {isCurrent && (
+                    <svg
+                      className="cavern-progress-ring"
+                      viewBox="0 0 104 104"
+                      width="104"
+                      height="104"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id={`ringGrad-${mineral.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#34d399" />
+                          <stop offset="100%" stopColor="#7dd3fc" />
+                        </linearGradient>
+                      </defs>
+                      <circle
+                        cx="52"
+                        cy="52"
+                        r={ringR}
+                        fill="none"
+                        stroke="rgba(167, 243, 208, 0.16)"
+                        strokeWidth="3.2"
+                      />
+                      <circle
+                        cx="52"
+                        cy="52"
+                        r={ringR}
+                        fill="none"
+                        stroke={`url(#ringGrad-${mineral.id})`}
+                        strokeWidth="3.6"
+                        strokeLinecap="round"
+                        strokeDasharray={ringCirc}
+                        strokeDashoffset={ringOffset}
+                        transform="rotate(-90 52 52)"
+                        className="cavern-progress-ring__arc"
+                      />
+                    </svg>
+                  )}
+
+                  {/* Sparkle burst particles on tap */}
+                  {showBurst && (
+                    <span
+                      key={burstState.key}
+                      className="cavern-burst"
+                      aria-hidden="true"
+                    >
+                      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                        <i
+                          key={deg}
+                          style={
+                            {
+                              '--angle': `${deg}deg`,
+                              background: isUnlocked ? mineral.highlight : '#5eead4',
+                            } as React.CSSProperties
+                          }
+                        />
+                      ))}
+                    </span>
+                  )}
+
                   <MineralNodeArt mineral={mineral} state={state} />
                 </div>
 
@@ -721,6 +813,21 @@ export default function EmeraldRoadmap({ meditations, entries }: EmeraldRoadmapP
                     </div>
                   </div>
                 </div>
+              )}
+
+              {onStartMode && (
+                <button
+                  type="button"
+                  className="btn btn--calm btn--full"
+                  onClick={() => {
+                    const targetMode = selected.recommendedMode;
+                    setNotebookId(null);
+                    onStartMode(targetMode);
+                  }}
+                >
+                  <Play size={16} fill="currentColor" />
+                  <span>Praticar {getMeditationModeById(selected.recommendedMode).shortName}</span>
+                </button>
               )}
             </div>
           </div>

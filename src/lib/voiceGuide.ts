@@ -1,4 +1,4 @@
-import { BODY_SCAN_CUES } from '../data/prompts';
+import { BODY_SCAN_CUES, METTA_CUES, NSDR_CUES } from '../data/prompts';
 
 export interface VoiceCueScript {
   id: string;
@@ -8,10 +8,9 @@ export interface VoiceCueScript {
 
 /**
  * Complete PT-BR script used for guided meditation audio.
- * You can generate natural MP3 files (e.g. via ElevenLabs or Edge-TTS),
- * save them inside `public/audio/voice/<file>`, and list the filenames
- * in `public/audio/voice/manifest.json`.
- * Until MP3 files exist, the app smoothly falls back to Web Speech API (pt-BR).
+ * Pre-generated MP3 files live in `public/audio/voice/<file>` and are
+ * indexed in `public/audio/voice/manifest.json`.
+ * For any cue without an MP3, the app falls back to Web Speech API (pt-BR).
  */
 export const VOICE_SCRIPT: VoiceCueScript[] = [
   {
@@ -39,9 +38,39 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
     file: 'breath-out.mp3',
     text: 'Expire devagar.',
   },
+  {
+    id: 'wim-start',
+    file: 'wim-start.mp3',
+    text: 'Comece as respirações profundas. Inspire fundo e solte sem forçar.',
+  },
+  {
+    id: 'wim-hold',
+    file: 'wim-hold.mp3',
+    text: 'Solte o ar e segure confortável. Quando precisar respirar, toque na tela.',
+  },
+  {
+    id: 'wim-recover',
+    file: 'wim-recover.mp3',
+    text: 'Inspire fundo e segure por quinze segundos.',
+  },
+  {
+    id: 'wim-done',
+    file: 'wim-done.mp3',
+    text: 'Rodada concluída. Solte o ar e sinta o corpo em calma.',
+  },
   ...BODY_SCAN_CUES.map((cue, idx) => ({
     id: `body-scan-${idx}`,
     file: `body-scan-${idx}.mp3`,
+    text: `${cue.area}. ${cue.instruction}`,
+  })),
+  ...NSDR_CUES.map((cue, idx) => ({
+    id: `nsdr-${idx}`,
+    file: `nsdr-${idx}.mp3`,
+    text: `${cue.area}. ${cue.instruction}`,
+  })),
+  ...METTA_CUES.map((cue, idx) => ({
+    id: `metta-${idx}`,
+    file: `metta-${idx}.mp3`,
     text: `${cue.area}. ${cue.instruction}`,
   })),
 ];

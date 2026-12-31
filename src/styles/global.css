@@ -1709,12 +1709,121 @@ input:focus-visible {
   .cavern-current-halo,
   .cavern-gem-hover,
   .cavern-spore,
+  .cavern-vein-pulse,
+  .cavern-burst i,
+  .celebrate-pop,
   .spin-slow {
     animation: none !important;
   }
 
   .cavern-layer {
     transform: none !important;
+  }
+}
+
+/* Mode Library Sheet Cards */
+.mode-library-card {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 22, 18, 0.7);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  transition: border-color var(--dur-fast) var(--ease-calm);
+}
+
+.mode-library-card--active {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(155deg, rgba(12, 42, 46, 0.85), rgba(6, 22, 18, 0.86));
+}
+
+.mode-library-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: var(--calm-300);
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+}
+
+/* Duolingo-style circular progress ring on active Journey station */
+.cavern-progress-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cavern-progress-ring__arc {
+  transition: stroke-dashoffset 0.9s var(--ease-calm);
+  filter: drop-shadow(0 0 5px rgba(94, 234, 212, 0.55));
+}
+
+/* Traveling subtle shimmer flowing along unlocked mineral vein */
+.cavern-vein-pulse {
+  animation: cavernVeinFlow 5.4s linear infinite;
+}
+
+@keyframes cavernVeinFlow {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Tactile sparkle burst on crystal tap */
+.cavern-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.cavern-burst i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  animation: cavernSparkBurst 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cavernSparkBurst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translate3d(0, -10px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translate3d(0, -52px, 0) scale(0.2);
+  }
+}
+
+/* Completion gentle celebration pop */
+.celebrate-pop {
+  animation: celebratePop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes celebratePop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.95);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 

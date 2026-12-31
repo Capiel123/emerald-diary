@@ -2,7 +2,13 @@ export type MoodId = 'sereno' | 'grato' | 'leve' | 'pensativo' | 'cansado' | 'an
 
 export type JournalTechniqueId = 'checkin' | 'gratidao' | 'estoico' | 'livre';
 
-export type MeditationModeId = 'body-scan' | 'respiracao' | 'silencio';
+export type MeditationModeId =
+  | 'body-scan'
+  | 'respiracao'
+  | 'silencio'
+  | 'wim-hof'
+  | 'nsdr'
+  | 'metta';
 
 export type BreathPatternId = 'quadrada' | 'relaxante';
 
@@ -55,6 +61,7 @@ export interface AppSettings {
   voiceVolume: number; // 0..1
   defaultDuration: number;
   preferredBreathPattern: BreathPatternId;
+  pinnedMeditationModes: MeditationModeId[];
 }
 
 export interface AppData {

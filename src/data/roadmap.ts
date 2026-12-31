@@ -1,3 +1,5 @@
+import type { MeditationModeId } from '../types';
+
 export interface RoadmapMineral {
   id: string;
   order: number;
@@ -5,6 +7,7 @@ export interface RoadmapMineral {
   mineralName: string;
   mineralNote: string;
   atmosphere: string;
+  recommendedMode: MeditationModeId;
   requiredDays: number;
   requiredMinutes: number;
   scienceTitle: string;
@@ -22,7 +25,7 @@ export interface RoadmapMineral {
  * 7 stations along the subterranean Emerald Cavern trail.
  * Progression is cumulative (never resets if you skip a day).
  * Each station pairs a mineral specimen from the emerald/teal family
- * with real meditation neuroscience and contemplative wonder.
+ * with real meditation neuroscience and a recommended practice.
  */
 export const ROADMAP_MINERALS: RoadmapMineral[] = [
   {
@@ -32,6 +35,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     mineralName: 'Serpentina',
     mineralNote: 'Pedra verde-musgo encontrada na boca das cavernas úmidas.',
     atmosphere: 'Poça de entrada',
+    recommendedMode: 'respiracao',
     requiredDays: 1,
     requiredMinutes: 5,
     scienceTitle: 'Ativação parassimpática',
@@ -52,6 +56,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     mineralName: 'Malaquita',
     mineralNote: 'Bandas em espiral que lembram anéis de árvore e o ir e vir do ar.',
     atmosphere: 'Salão musgoso',
+    recommendedMode: 'body-scan',
     requiredDays: 3,
     requiredMinutes: 20,
     scienceTitle: 'Primeiros sinais de metaconsciência',
@@ -68,16 +73,17 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
   {
     id: 'crisocola',
     order: 3,
-    title: 'Águas Quietas',
+    title: 'Pulso do Gelo',
     mineralName: 'Crisocola',
     mineralNote: 'Mineral de cobre onde o verde da mata se dissolve em azul-água.',
-    atmosphere: 'Riacho subterrâneo',
+    atmosphere: 'Método Wim Hof',
+    recommendedMode: 'wim-hof',
     requiredDays: 7,
     requiredMinutes: 45,
-    scienceTitle: 'O gatilho do hábito leve',
+    scienceTitle: 'Modulação autonômica e energia (Wim Hof)',
     scienceSummary:
-      'Repetir pausas curtas no mesmo contexto cria uma trilha neural mais econômica: sentar e respirar deixa de exigir tanta força de vontade.',
-    scienceSource: 'Lally et al., European Journal of Social Psychology',
+      'Respirações cíclicas profundas seguidas de retenção geram alcalose controlada, liberação voluntária de adrenalina e maior foco e disposição.',
+    scienceSource: 'Kox et al., PNAS (2014)',
     color: '#14b8a6',
     glow: 'rgba(20, 184, 166, 0.52)',
     highlight: '#99f6e4',
@@ -91,13 +97,14 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Terraço da Clareza',
     mineralName: 'Água-Marinha',
     mineralNote: 'Cristal límpido usado em antigos amuletos de travessia calma.',
-    atmosphere: 'Terraço cristalino',
+    atmosphere: 'NSDR / Yoga Nidra',
+    recommendedMode: 'nsdr',
     requiredDays: 14,
     requiredMinutes: 90,
-    scienceTitle: 'Menor ruído na Rede de Modo Padrão',
+    scienceTitle: 'Descanso profundo e recuperação neural',
     scienceSummary:
-      'A prática regular suaviza a hiperatividade ligada à ruminação — aquele diálogo repetitivo sobre o passado ou o que ainda não aconteceu.',
-    scienceSource: 'Brewer et al., PNAS',
+      'Protocolos de NSDR suavizam a hiperatividade da Rede de Modo Padrão e ajudam a restaurar reservas de atenção e dopamina basal após esforço mental.',
+    scienceSource: 'Kjaer et al., Brain Research / Brewer et al., PNAS',
     color: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.54)',
     highlight: '#bae6fd',
@@ -112,6 +119,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     mineralName: 'Fluorita Verde',
     mineralNote: 'Octaedros translúcidos que guardam luz em ângulos secretos.',
     atmosphere: 'Galeria dos prismas',
+    recommendedMode: 'silencio',
     requiredDays: 21,
     requiredMinutes: 150,
     scienceTitle: 'Atenção que retorna com leveza',
@@ -131,13 +139,14 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     title: 'Câmara de Jade',
     mineralName: 'Jade Imperial',
     mineralNote: 'Venerada há milênios como pedra de equilíbrio e presença silenciosa.',
-    atmosphere: 'Portal mineral',
+    atmosphere: 'Compaixão (Metta)',
+    recommendedMode: 'metta',
     requiredDays: 40,
     requiredMinutes: 300,
-    scienceTitle: 'Estabilidade emocional (protocolos MBSR)',
+    scienceTitle: 'Afeto positivo e menor reatividade (Metta)',
     scienceSummary:
-      'Perto das 8 semanas de prática acumulada, protocolos clínicos observam menor reatividade da amígdala e maior regulação diante do estresse cotidiano.',
-    scienceSource: 'Hölzel et al., Psychiatry Research',
+      'A prática de bondade amorosa fortalece circuitos de empatia e reduz a reatividade ao estresse social e à autocrítica rígida.',
+    scienceSource: 'Fredrickson et al., JPSP / Hölzel et al.',
     color: '#4ade80',
     glow: 'rgba(74, 222, 128, 0.52)',
     highlight: '#bbf7d0',
@@ -152,6 +161,7 @@ export const ROADMAP_MINERALS: RoadmapMineral[] = [
     mineralName: 'Esmeralda Bruta',
     mineralNote: 'O núcleo prismático do refúgio — lapidado apenas pelo tempo e pelo ar.',
     atmosphere: 'Fenda celeste',
+    recommendedMode: 'silencio',
     requiredDays: 60,
     requiredMinutes: 500,
     scienceTitle: 'A pausa como estado natural',

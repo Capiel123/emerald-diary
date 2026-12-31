@@ -132,6 +132,8 @@ export interface MeditationModeDefinition {
   name: string;
   shortName: string;
   description: string;
+  scienceNote: string;
+  safetyNote?: string;
   presets: number[];
   defaultMinutes: number;
 }
@@ -142,6 +144,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     name: 'Escaneamento Corporal',
     shortName: 'Corpo',
     description: 'Percorra o corpo com atenção leve, soltando tensões sem esforço.',
+    scienceNote: 'Treina interocepção e reduz tensão muscular (base MBSR).',
     presets: [3, 5, 10, 15, 20],
     defaultMinutes: 5,
   },
@@ -150,6 +153,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     name: 'Respiração Calma',
     shortName: 'Respiração',
     description: 'Acompanhe o pulso luminoso para desacelerar o ritmo interno.',
+    scienceNote: 'Expirações longas estimulam o nervo vago e a variabilidade cardíaca.',
     presets: [2, 3, 5, 10],
     defaultMinutes: 3,
   },
@@ -158,8 +162,37 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     name: 'Silêncio Livre',
     shortName: 'Silêncio',
     description: 'Apenas você, um timer sereno e um sino suave no início e no fim.',
+    scienceNote: 'Fortalece atenção sustentada e percepção de pensamentos.',
     presets: [5, 10, 15, 20, 30],
     defaultMinutes: 10,
+  },
+  {
+    id: 'wim-hof',
+    name: 'Método Wim Hof',
+    shortName: 'Wim Hof',
+    description: '3 rodadas de 30 respirações profundas, retenção sem ar e recuperação de 15s.',
+    scienceNote: 'Alcalose respiratória controlada e modulação autonômica (Kox et al., PNAS 2014).',
+    safetyNote: 'Pratique sempre sentado ou deitado. Nunca na água, em pé ou dirigindo.',
+    presets: [1, 2, 3, 4], // Number of rounds!
+    defaultMinutes: 3,
+  },
+  {
+    id: 'nsdr',
+    name: 'NSDR / Yoga Nidra',
+    shortName: 'NSDR',
+    description: 'Descanso profundo sem dormir, soltando o estado de alerta mental.',
+    scienceNote: 'Associado à restauração de dopamina basal e calma simpática (Kjaer et al.).',
+    presets: [5, 10, 15, 20],
+    defaultMinutes: 10,
+  },
+  {
+    id: 'metta',
+    name: 'Compaixão (Metta)',
+    shortName: 'Compaixão',
+    description: 'Cultivo guiado de gentileza por si mesmo e por outras pessoas.',
+    scienceNote: 'Eleva afeto positivo e reduz reatividade ao estresse social (Fredrickson et al.).',
+    presets: [3, 5, 10, 15],
+    defaultMinutes: 5,
   },
 ];
 
@@ -202,6 +235,62 @@ export const BODY_SCAN_CUES: BodyScanCue[] = [
     instruction: 'Perceba o corpo como um todo, calmo e presente neste instante.',
   },
 ];
+
+export const NSDR_CUES: BodyScanCue[] = [
+  {
+    area: 'Entrega & Peso',
+    instruction: 'Solte o peso inteiro do corpo na superfície abaixo de você. Não há nada para resolver agora.',
+  },
+  {
+    area: 'Expiração Longa',
+    instruction: 'Inspire pelo nariz e solte o ar bem devagar, deixando o corpo afundar um pouco mais.',
+  },
+  {
+    area: 'Olhos & Testa',
+    instruction: 'Descanse o olhar atrás das pálpebras fechadas e deixe a testa completamente lisa.',
+  },
+  {
+    area: 'Língua & Garganta',
+    instruction: 'Solte a língua do céu da boca e deixe a garganta e o pescoço ficarem amplos.',
+  },
+  {
+    area: 'Espaço Silencioso',
+    instruction: 'Escute os sons distantes sem rotulá-los, apenas como ondas que chegam e passam.',
+  },
+  {
+    area: 'Retorno Sereno',
+    instruction: 'Aos poucos sinta as mãos e os pés. Traga essa sensação de descanso limpo com você.',
+  },
+];
+
+export const METTA_CUES: BodyScanCue[] = [
+  {
+    area: 'Para Você',
+    instruction: 'Repita em silêncio: que eu esteja em paz, que eu tenha leveza e cuidado hoje.',
+  },
+  {
+    area: 'Alguém Querido',
+    instruction: 'Traga à mente alguém que você aprecia e deseje: que você esteja bem e protegido.',
+  },
+  {
+    area: 'Alguém Neutro',
+    instruction: 'Lembre de alguém que você apenas cruzou hoje. Deseje um dia tranquilo a essa pessoa.',
+  },
+  {
+    area: 'Para Todos',
+    instruction: 'Amplie esse sentimento ao ambiente inteiro: que todos possamos respirar com calma.',
+  },
+  {
+    area: 'Permanência',
+    instruction: 'Descanse por um instante nessa sensação de abertura no peito, sem forçar nada.',
+  },
+];
+
+export const WIM_HOF_CONFIG = {
+  breathsPerRound: 30,
+  breathCycleMs: 2600, // 1.4s inhale + 1.2s soft exhale
+  recoveryHoldSeconds: 15,
+};
 
 export interface BreathPhase {
   label: string;

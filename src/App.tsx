@@ -21,6 +21,7 @@ import {
 import type {
   AppData,
   JournalEntry,
+  MeditationModeId,
   MeditationSession,
   MoodId,
   SoundscapePresetId,
@@ -44,6 +45,7 @@ export default function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
   const [tab, setTab] = useState<TabId>('home');
   const [pendingMood, setPendingMood] = useState<MoodId | null>(null);
+  const [pendingMeditationMode, setPendingMeditationMode] = useState<MeditationModeId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [updatingApp, setUpdatingApp] = useState(false);
@@ -302,6 +304,8 @@ export default function App() {
         {tab === 'meditate' && (
           <MeditateView
             settings={data.settings}
+            initialMode={pendingMeditationMode}
+            onConsumeInitialMode={() => setPendingMeditationMode(null)}
             onUpdateSettings={handleUpdateSettings}
             onSaveSession={handleSaveMeditation}
           />
@@ -311,6 +315,10 @@ export default function App() {
           <JourneyView
             entries={data.entries}
             meditations={data.meditations}
+            onStartMode={(nextMode) => {
+              setPendingMeditationMode(nextMode);
+              setTab('meditate');
+            }}
           />
         )}
 
