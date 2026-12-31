@@ -90,6 +90,7 @@ const VALID_MEDITATION_MODES = new Set<MeditationModeId>([
   'wim-hof',
   'nsdr',
   'metta',
+  'caminhada',
 ]);
 
 function normalizeSettings(partial?: Partial<AppData['settings']>): AppData['settings'] {

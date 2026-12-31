@@ -385,6 +385,17 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     presets: [3, 5, 10, 15],
     defaultMinutes: 5,
   },
+  {
+    id: 'caminhada',
+    name: 'Caminhada Consciente',
+    shortName: 'Rua',
+    description: 'Meditação em movimento, de olhos abertos, feita para andar na rua ou no parque.',
+    scienceNote: 'Usada no MBSR para reduzir ruminação e ansiedade em ambientes cheios (Kabat-Zinn).',
+    feelingHint: 'Mais presença nos passos, cabeça leve e menos tensão no trajeto.',
+    safetyNote: 'De olhos abertos e atento ao trânsito. Deixe o som ambiente perceptível.',
+    presets: [5, 10, 15, 20],
+    defaultMinutes: 10,
+  },
 ];
 
 export const MALA_TARGETS = [27, 54, 108];
@@ -489,6 +500,29 @@ export const METTA_CUES: BodyScanCue[] = [
   {
     area: 'Permanência',
     instruction: 'Descanse por um instante nessa sensação de abertura no peito, sem forçar nada.',
+  },
+];
+
+export const WALKING_CUES: BodyScanCue[] = [
+  {
+    area: 'Passos Presentes',
+    instruction: 'Caminhe no seu ritmo natural, de olhos abertos. Sinta cada pé tocar o chão e empurrar o corpo à frente.',
+  },
+  {
+    area: 'Ombros & Postura',
+    instruction: 'Solte os ombros e relaxe as mãos enquanto caminha. Não precisa acelerar nem se apressar agora.',
+  },
+  {
+    area: 'Olhar Panorâmico',
+    instruction: 'Em vez de fixar em um ponto ou no celular, abra a visão para as laterais da rua com naturalidade.',
+  },
+  {
+    area: 'Sons da Cidade',
+    instruction: 'Ouça os passos, o vento e o movimento ao redor como fundo amplo, mantendo atenção ao ambiente.',
+  },
+  {
+    area: 'Ritmo Leve',
+    instruction: 'Continue andando com calma, percebendo a respiração acompanhar os passos até o fim do trajeto.',
   },
 ];
 

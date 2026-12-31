@@ -1,4 +1,4 @@
-import { BODY_SCAN_CUES, METTA_CUES, NSDR_CUES } from '../data/prompts';
+import { BODY_SCAN_CUES, METTA_CUES, NSDR_CUES, WALKING_CUES } from '../data/prompts';
 import { ensureAudioReady } from './chime';
 
 export interface VoiceCueScript {
@@ -63,6 +63,11 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
   ...METTA_CUES.map((cue, idx) => ({
     id: `metta-${idx}`,
     file: `metta-${idx}.mp3`,
+    text: `${cue.area}. ${cue.instruction}`,
+  })),
+  ...WALKING_CUES.map((cue, idx) => ({
+    id: `walk-${idx}`,
+    file: `walk-${idx}.mp3`,
     text: `${cue.area}. ${cue.instruction}`,
   })),
 ];

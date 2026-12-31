@@ -24,6 +24,7 @@ import {
   Repeat,
   CircleDot,
   Maximize2,
+  Footprints,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -42,6 +43,7 @@ import {
   MOODS,
   NSDR_CUES,
   VIPASSANA_INTERVALS,
+  WALKING_CUES,
   WIM_HOF_CONFIG,
   getBreathPatternById,
   getMeditationModeById,
@@ -87,6 +89,7 @@ function getGuidedCuesForMode(mode: MeditationModeId): { cues: BodyScanCue[]; pr
   if (mode === 'body-scan') return { cues: BODY_SCAN_CUES, prefix: 'body-scan' };
   if (mode === 'nsdr') return { cues: NSDR_CUES, prefix: 'nsdr' };
   if (mode === 'metta') return { cues: METTA_CUES, prefix: 'metta' };
+  if (mode === 'caminhada') return { cues: WALKING_CUES, prefix: 'walk' };
   return null;
 }
 
@@ -684,6 +687,7 @@ export default function MeditateView({
     if (id === 'ev') return <Waves size={size} />;
     if (id === 'mantra') return <Repeat size={size} />;
     if (id === 'trataka') return <CircleDot size={size} />;
+    if (id === 'caminhada') return <Footprints size={size} />;
     return <Sparkles size={size} />;
   };
 
@@ -885,9 +889,11 @@ export default function MeditateView({
                 ? 'Onda vertical estilo MBE · acelera com haptics'
                 : isTrataka
                   ? 'Tela escura total · ponto esmeralda fixo'
-                  : guidedPack
-                    ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
-                    : 'Silêncio livre com sino suave'}
+                  : mode === 'caminhada'
+                    ? 'Olhos abertos · atento ao redor'
+                    : guidedPack
+                      ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
+                      : 'Silêncio livre com sino suave'}
           </p>
         )}
 
@@ -1270,7 +1276,7 @@ export default function MeditateView({
             <div className="sheet-header">
               <div style={{ minWidth: 0 }}>
                 <p className="eyebrow" style={{ color: 'var(--calm-300)' }}>
-                  6 práticas com base científica
+                  {MEDITATION_MODES.length} práticas com base científica
                 </p>
                 <h2 className="section-title">Escolher modos</h2>
               </div>
