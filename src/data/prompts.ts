@@ -396,6 +396,26 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     presets: [5, 10, 15, 20],
     defaultMinutes: 10,
   },
+  {
+    id: 'rotina',
+    name: 'Presença na Rotina',
+    shortName: 'Rotina',
+    description: 'Atenção plena informal para o banho, lavar louça ou tarefas repetitivas.',
+    scienceNote: 'Focar nos sentidos ao lavar louça reduziu o nervosismo em 27% e elevou a inspiração em 25% (Hanley et al., 2015).',
+    feelingHint: 'O tempo parece desacelerar e a tarefa vira um respiro sem esforço.',
+    presets: [5, 10, 15, 20],
+    defaultMinutes: 10,
+  },
+  {
+    id: 'confianca',
+    name: 'Presença & Confiança',
+    shortName: 'Confiança',
+    description: 'Prática discreta para ônibus, Uber, apresentações ou antes de entrar em uma festa.',
+    scienceNote: 'Reinterpretar a excitação como energia em vez de ameaça melhora o desempenho social (Brooks, 2014).',
+    feelingHint: 'Postura firme, voz mais calma e o frio na barriga virando prontidão.',
+    presets: [2, 3, 5, 10],
+    defaultMinutes: 3,
+  },
 ];
 
 export const MALA_TARGETS = [27, 54, 108];
@@ -523,6 +543,52 @@ export const WALKING_CUES: BodyScanCue[] = [
   {
     area: 'Ritmo Leve',
     instruction: 'Continue andando com calma, percebendo a respiração acompanhar os passos até o fim do trajeto.',
+  },
+];
+
+export const ROUTINE_CUES: BodyScanCue[] = [
+  {
+    area: 'Intenção Simples',
+    instruction: 'Você não precisa terminar rápido. Por alguns minutos, esta tarefa simples é tudo o que existe agora.',
+  },
+  {
+    area: 'Temperatura & Tato',
+    instruction: 'Sinta a temperatura da água, do sabão ou do objeto nas mãos. Note o peso e a textura real.',
+  },
+  {
+    area: 'Aroma & Som',
+    instruction: 'Repare no cheiro do sabonete ou detergente e no som contínuo da água ou do movimento.',
+  },
+  {
+    area: 'Voltar às Mãos',
+    instruction: 'Quando a cabeça ensaiar conversas ou pendências, apenas note e traga a atenção de volta às mãos.',
+  },
+  {
+    area: 'Fechamento Leve',
+    instruction: 'Faça uma respiração calma e aprecie a sensação simples de cuidado concluído.',
+  },
+];
+
+export const CONFIDENCE_CUES: BodyScanCue[] = [
+  {
+    area: 'Apoio no Assento',
+    instruction: 'Sinta o peso do corpo apoiado no banco e os pés firmes no chão. Você chegou até aqui.',
+  },
+  {
+    area: 'Energia a Favor',
+    instruction: 'Se o coração estiver mais rápido, reconheça isso apenas como energia e prontidão, não como ameaça.',
+  },
+  {
+    area: 'Postura Aberta',
+    instruction: 'Solte a mandíbula, desça os ombros e alongue levemente o pescoço, ocupando seu espaço com calma.',
+  },
+  {
+    area: 'Voz & Ritmo',
+    instruction: 'Faça duas expirações mais longas. Você não precisa agradar todo mundo nem falar rápido.',
+  },
+  {
+    area: 'Pronto para Ir',
+    instruction: 'Mantenha o olhar tranquilo e entre no lugar um passo de cada vez, no seu tempo.',
   },
 ];
 

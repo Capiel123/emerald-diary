@@ -91,6 +91,8 @@ const VALID_MEDITATION_MODES = new Set<MeditationModeId>([
   'nsdr',
   'metta',
   'caminhada',
+  'rotina',
+  'confianca',
 ]);
 
 function normalizeSettings(partial?: Partial<AppData['settings']>): AppData['settings'] {

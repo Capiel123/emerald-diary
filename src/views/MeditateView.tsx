@@ -25,6 +25,8 @@ import {
   CircleDot,
   Maximize2,
   Footprints,
+  Droplets,
+  Compass,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -36,12 +38,14 @@ import type {
 import {
   BODY_SCAN_CUES,
   BREATH_PATTERNS,
+  CONFIDENCE_CUES,
   MALA_TARGETS,
   MANTRA_SUGGESTIONS,
   MEDITATION_MODES,
   METTA_CUES,
   MOODS,
   NSDR_CUES,
+  ROUTINE_CUES,
   VIPASSANA_INTERVALS,
   WALKING_CUES,
   WIM_HOF_CONFIG,
@@ -90,6 +94,8 @@ function getGuidedCuesForMode(mode: MeditationModeId): { cues: BodyScanCue[]; pr
   if (mode === 'nsdr') return { cues: NSDR_CUES, prefix: 'nsdr' };
   if (mode === 'metta') return { cues: METTA_CUES, prefix: 'metta' };
   if (mode === 'caminhada') return { cues: WALKING_CUES, prefix: 'walk' };
+  if (mode === 'rotina') return { cues: ROUTINE_CUES, prefix: 'routine' };
+  if (mode === 'confianca') return { cues: CONFIDENCE_CUES, prefix: 'conf' };
   return null;
 }
 
@@ -688,6 +694,8 @@ export default function MeditateView({
     if (id === 'mantra') return <Repeat size={size} />;
     if (id === 'trataka') return <CircleDot size={size} />;
     if (id === 'caminhada') return <Footprints size={size} />;
+    if (id === 'rotina') return <Droplets size={size} />;
+    if (id === 'confianca') return <Compass size={size} />;
     return <Sparkles size={size} />;
   };
 
@@ -891,9 +899,13 @@ export default function MeditateView({
                   ? 'Tela escura total · ponto esmeralda fixo'
                   : mode === 'caminhada'
                     ? 'Olhos abertos · atento ao redor'
-                    : guidedPack
-                      ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
-                      : 'Silêncio livre com sino suave'}
+                    : mode === 'rotina'
+                      ? 'Banho, louça ou tarefa repetitiva'
+                      : mode === 'confianca'
+                        ? 'Ônibus, Uber ou antes de entrar'
+                        : guidedPack
+                          ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
+                          : 'Silêncio livre com sino suave'}
           </p>
         )}
 
