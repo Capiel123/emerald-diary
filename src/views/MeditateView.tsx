@@ -92,6 +92,7 @@ export default function MeditateView({
   const [breathPatternId, setBreathPatternId] = useState<BreathPatternId>(
     settings.preferredBreathPattern
   );
+  const [breathClock, setBreathClock] = useState<number>(0);
   const [status, setStatus] = useState<SessionState>('idle');
   const [secondsLeft, setSecondsLeft] = useState<number>(minutes * 60);
   const [feelingAfter, setFeelingAfter] = useState<MoodId>('sereno');
@@ -161,7 +162,7 @@ export default function MeditateView({
   const breathCycle = useMemo(() => {
     const phases = activeBreath.phases;
     const cycleTotal = phases.reduce((sum, p) => sum + p.seconds, 0);
-    const pos = elapsedSeconds % cycleTotal;
+    const pos = breathClock % cycleTotal;
     let cursor = 0;
     for (let idx = 0; idx < phases.length; idx += 1) {
       const phase = phases[idx];
@@ -169,8 +170,9 @@ export default function MeditateView({
         return {
           index: idx,
           label: phase.label,
+          cue: phase.cue,
           scale: phase.scale,
-          remainingInPhase: cursor + phase.seconds - pos,
+          remainingInPhase: Math.ceil(cursor + phase.seconds - pos),
           phaseSeconds: phase.seconds,
         };
       }
@@ -179,11 +181,12 @@ export default function MeditateView({
     return {
       index: 0,
       label: phases[0].label,
+      cue: phases[0].cue,
       scale: phases[0].scale,
-      remainingInPhase: phases[0].seconds,
+      remainingInPhase: Math.ceil(phases[0].seconds),
       phaseSeconds: phases[0].seconds,
     };
-  }, [activeBreath, elapsedSeconds]);
+  }, [activeBreath, breathClock]);
 
   const requestWakeLock = async () => {
     try {
@@ -335,16 +338,34 @@ export default function MeditateView({
     settings.voiceVolume,
   ]);
 
-  // Spoken breath pacing ("Inspire", "Segure", "Expire devagar")
+  // High-precision half-second clock for breathing rhythms (supports 5.5s coherent & 2+1+6 sigh)
+  useEffect(() => {
+    if (status !== 'running' || mode !== 'respiracao') return;
+    const id = window.setInterval(() => {
+      setBreathClock((prev) => Number((prev + 0.5).toFixed(1)));
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [status, mode]);
+
+  // Spoken breath pacing & subtle haptic pulse ("Inspire", "Segure", "Solte")
   useEffect(() => {
     if (status !== 'running' || mode !== 'respiracao') return;
     if (breathCycle.index !== lastBreathPhaseRef.current) {
       lastBreathPhaseRef.current = breathCycle.index;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        const pattern =
+          breathCycle.cue === 'in' ? 18 : breathCycle.cue === 'hold' ? [12, 60, 12] : 28;
+        try {
+          navigator.vibrate(pattern);
+        } catch {
+          // Ignore quietly on unsupported platforms
+        }
+      }
       if (!settings.voiceEnabled) return;
       const cueId =
-        breathCycle.index === 0
+        breathCycle.cue === 'in'
           ? 'breath-in'
-          : breathCycle.index === 1
+          : breathCycle.cue === 'hold'
             ? 'breath-hold'
             : 'breath-out';
       void voiceGuide.speakCue(cueId, {
@@ -352,7 +373,14 @@ export default function MeditateView({
         rate: 0.9,
       });
     }
-  }, [breathCycle.index, mode, status, settings.voiceEnabled, settings.voiceVolume]);
+  }, [
+    breathCycle.index,
+    breathCycle.cue,
+    mode,
+    status,
+    settings.voiceEnabled,
+    settings.voiceVolume,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -380,6 +408,7 @@ export default function MeditateView({
     }
     lastCueIdxRef.current = 0;
     lastBreathPhaseRef.current = -1;
+    setBreathClock(0);
     setStatus('idle');
   };
 
@@ -398,6 +427,7 @@ export default function MeditateView({
     if (startingFresh) {
       lastCueIdxRef.current = 0;
       lastBreathPhaseRef.current = mode === 'respiracao' ? 0 : -1;
+      setBreathClock(0);
       if (settings.chimeEnabled) playStartChime();
       if (settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio') {
         soundscape.start(settings.soundscapePreset, settings.soundscapeVolume);
@@ -463,6 +493,7 @@ export default function MeditateView({
     voiceGuide.stop();
     setStatus('idle');
     setSecondsLeft(minutes * 60);
+    setBreathClock(0);
     setWimRound(1);
     setWimPhase('breaths');
     setWimBreathCount(1);
@@ -674,7 +705,7 @@ export default function MeditateView({
 
       <section className="glass-card glass-card--calm meditation-stage">
         {status === 'idle' && mode === 'respiracao' && (
-          <div className="pill-group" role="group" aria-label="Ritmo da respiração">
+          <div className="pill-scroll" role="group" aria-label="Ritmo da respiração">
             {BREATH_PATTERNS.map((pattern) => (
               <button
                 key={pattern.id}
@@ -925,22 +956,48 @@ export default function MeditateView({
       </section>
 
       {status === 'idle' && (
-        <div className="row" style={{ justifyContent: 'center', gap: 16 }}>
-          <button
-            type="button"
-            className="text-link-btn"
-            onClick={() => setLibraryOpen(true)}
-          >
-            Trocar modos ({MEDITATION_MODES.length})
-          </button>
-          <button
-            type="button"
-            className="text-link-btn"
-            onClick={() => setManualOpen(true)}
-          >
-            Registrar fora do app
-          </button>
-        </div>
+        <>
+          <div className="row" style={{ justifyContent: 'center', gap: 16 }}>
+            <button
+              type="button"
+              className="text-link-btn"
+              onClick={() => setLibraryOpen(true)}
+            >
+              Trocar modos ({MEDITATION_MODES.length})
+            </button>
+            <button
+              type="button"
+              className="text-link-btn"
+              onClick={() => setManualOpen(true)}
+            >
+              Registrar fora do app
+            </button>
+          </div>
+
+          <aside className="meditate-insight" aria-label="Sobre este método">
+            <div className="meditate-insight__meta">
+              <span className="meditate-insight__tag">
+                {mode === 'respiracao' ? activeBreath.origin : activeMode.shortName}
+              </span>
+              {mode === 'respiracao' && (
+                <span className="meditate-insight__ratio">{activeBreath.ratio}</span>
+              )}
+            </div>
+            <p className="meditate-insight__text">
+              {mode === 'respiracao' ? activeBreath.description : activeMode.scienceNote}
+            </p>
+            <p className="meditate-insight__feel">
+              <span>O que sentir:</span>{' '}
+              {mode === 'respiracao' ? activeBreath.feeling : activeMode.feelingHint}
+            </p>
+            {mode === 'respiracao' && activeBreath.tip && (
+              <p className="meditate-insight__tip">{activeBreath.tip}</p>
+            )}
+            {mode !== 'respiracao' && activeMode.safetyNote && (
+              <p className="meditate-insight__warn">{activeMode.safetyNote}</p>
+            )}
+          </aside>
+        </>
       )}
 
       {/* Mode Library & 3-Slot Customizer Sheet */}

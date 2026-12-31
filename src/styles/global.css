@@ -1839,3 +1839,95 @@ input:focus-visible {
     transform: rotate(360deg);
   }
 }
+
+/* Compact horizontal pill strip for breathing presets */
+.pill-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+
+.pill-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.pill-scroll .pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  scroll-snap-align: center;
+}
+
+/* Calm, short curiosity / feeling card under the meditation timer */
+.meditate-insight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 14px;
+  border-radius: 18px;
+  background: rgba(6, 24, 19, 0.56);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.meditate-insight__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meditate-insight__tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(153, 246, 228, 0.88);
+}
+
+.meditate-insight__ratio {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(209, 250, 229, 0.68);
+  font-variant-numeric: tabular-nums;
+}
+
+.meditate-insight__text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: rgba(236, 253, 245, 0.9);
+}
+
+.meditate-insight__feel {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: rgba(167, 243, 208, 0.8);
+}
+
+.meditate-insight__feel span {
+  font-weight: 600;
+  color: rgba(153, 246, 228, 0.95);
+}
+
+.meditate-insight__tip {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: rgba(186, 230, 253, 0.82);
+}
+
+.meditate-insight__warn {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: rgba(253, 230, 138, 0.86);
+}
+

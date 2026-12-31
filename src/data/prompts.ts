@@ -133,6 +133,7 @@ export interface MeditationModeDefinition {
   shortName: string;
   description: string;
   scienceNote: string;
+  feelingHint: string;
   safetyNote?: string;
   presets: number[];
   defaultMinutes: number;
@@ -145,6 +146,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     shortName: 'Corpo',
     description: 'Percorra o corpo com atenção leve, soltando tensões sem esforço.',
     scienceNote: 'Treina interocepção e reduz tensão muscular (base MBSR).',
+    feelingHint: 'Ombros mais baixos, mandíbula solta e presença física tranquila.',
     presets: [3, 5, 10, 15, 20],
     defaultMinutes: 5,
   },
@@ -154,6 +156,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     shortName: 'Respiração',
     description: 'Acompanhe o pulso luminoso para desacelerar o ritmo interno.',
     scienceNote: 'Expirações longas estimulam o nervo vago e a variabilidade cardíaca.',
+    feelingHint: 'Batimentos desacelerando e a mente saindo do modo alerta.',
     presets: [2, 3, 5, 10],
     defaultMinutes: 3,
   },
@@ -163,6 +166,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     shortName: 'Silêncio',
     description: 'Apenas você, um timer sereno e um sino suave no início e no fim.',
     scienceNote: 'Fortalece atenção sustentada e percepção de pensamentos.',
+    feelingHint: 'Espaço mental mais silencioso — pensamentos vêm e vão sem prender.',
     presets: [5, 10, 15, 20, 30],
     defaultMinutes: 10,
   },
@@ -172,6 +176,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     shortName: 'Wim Hof',
     description: '3 rodadas de 30 respirações profundas, retenção sem ar e recuperação de 15s.',
     scienceNote: 'Alcalose respiratória controlada e modulação autonômica (Kox et al., PNAS 2014).',
+    feelingHint: 'Leve formigamento, calor no peito e depois uma calma bem alerta.',
     safetyNote: 'Pratique sempre sentado ou deitado. Nunca na água, em pé ou dirigindo.',
     presets: [1, 2, 3, 4], // Number of rounds!
     defaultMinutes: 3,
@@ -182,6 +187,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     shortName: 'NSDR',
     description: 'Descanso profundo sem dormir, soltando o estado de alerta mental.',
     scienceNote: 'Associado à restauração de dopamina basal e calma simpática (Kjaer et al.).',
+    feelingHint: 'Corpo pesado e descansado, como um cochilo leve sem perder a lucidez.',
     presets: [5, 10, 15, 20],
     defaultMinutes: 10,
   },
@@ -191,6 +197,7 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     shortName: 'Compaixão',
     description: 'Cultivo guiado de gentileza por si mesmo e por outras pessoas.',
     scienceNote: 'Eleva afeto positivo e reduz reatividade ao estresse social (Fredrickson et al.).',
+    feelingHint: 'Sensação de calor suave no peito e menos rigidez consigo mesmo.',
     presets: [3, 5, 10, 15],
     defaultMinutes: 5,
   },
@@ -296,13 +303,17 @@ export interface BreathPhase {
   label: string;
   seconds: number;
   scale: number;
+  cue: 'in' | 'hold' | 'out';
 }
 
 export interface BreathPatternDefinition {
   id: BreathPatternId;
   name: string;
   ratio: string;
+  origin: string;
   description: string;
+  feeling: string;
+  tip?: string;
   phases: BreathPhase[];
 }
 
@@ -310,23 +321,77 @@ export const BREATH_PATTERNS: BreathPatternDefinition[] = [
   {
     id: 'quadrada',
     name: 'Quadrada',
-    ratio: '4 · 4 · 4',
-    description: 'Equilíbrio suave para focar e acalmar.',
+    ratio: '4 · 4 · 4 · 4',
+    origin: 'Sama Vritti · Pranayama',
+    description: 'Estabiliza a mente em momentos de estresse ou foco.',
+    feeling: 'Sensação de centro firme e respiração mais parelha.',
     phases: [
-      { label: 'Inspire', seconds: 4, scale: 1.18 },
-      { label: 'Segure', seconds: 4, scale: 1.18 },
-      { label: 'Expire', seconds: 4, scale: 0.84 },
+      { label: 'Inspire', seconds: 4, scale: 1.18, cue: 'in' },
+      { label: 'Segure cheio', seconds: 4, scale: 1.18, cue: 'hold' },
+      { label: 'Solte', seconds: 4, scale: 0.84, cue: 'out' },
+      { label: 'Segure vazio', seconds: 4, scale: 0.84, cue: 'hold' },
     ],
   },
   {
-    id: 'relaxante',
-    name: 'Relaxante',
+    id: '4-7-8',
+    name: '4-7-8',
     ratio: '4 · 7 · 8',
-    description: 'Expirações longas para soltar a agitação.',
+    origin: 'Pranayama · Dr. Andrew Weil',
+    description: 'Puxa o freio do sistema nervoso antes de dormir.',
+    feeling: 'Peso agradável no corpo e sono chegando mais fácil.',
     phases: [
-      { label: 'Inspire', seconds: 4, scale: 1.2 },
-      { label: 'Segure', seconds: 7, scale: 1.2 },
-      { label: 'Expire', seconds: 8, scale: 0.82 },
+      { label: 'Inspire', seconds: 4, scale: 1.2, cue: 'in' },
+      { label: 'Segure', seconds: 7, scale: 1.2, cue: 'hold' },
+      { label: 'Solte lento', seconds: 8, scale: 0.82, cue: 'out' },
+    ],
+  },
+  {
+    id: '2-1',
+    name: '2:1 Vagal',
+    ratio: '4 · 8',
+    origin: 'Vishama Vritti · Ioga',
+    description: 'Expiração longa ativa o nervo vago e reduz os batimentos.',
+    feeling: 'Aperto no peito aliviando já nos primeiros ciclos.',
+    phases: [
+      { label: 'Inspire', seconds: 4, scale: 1.18, cue: 'in' },
+      { label: 'Solte longo', seconds: 8, scale: 0.82, cue: 'out' },
+    ],
+  },
+  {
+    id: 'suspiro',
+    name: 'Suspiro',
+    ratio: '2 + 1 · 6',
+    origin: 'Neurociência · Huberman',
+    description: 'Duas inspirações curtas (puxão extra no topo) e saída bem longa pela boca.',
+    feeling: 'Queda rápida no pico de tensão em 2 ou 3 repetições.',
+    phases: [
+      { label: 'Inspire', seconds: 2, scale: 1.1, cue: 'in' },
+      { label: 'Puxão extra', seconds: 1, scale: 1.22, cue: 'in' },
+      { label: 'Solte longo', seconds: 6, scale: 0.82, cue: 'out' },
+    ],
+  },
+  {
+    id: 'coerente',
+    name: 'Coerente',
+    ratio: '5,5 · 5,5',
+    origin: 'Biofeedback cardíaco',
+    description: 'Sincroniza coração e respiração sem pausas bruscas.',
+    feeling: 'Ritmo contínuo e suave, como ondas calmas no peito.',
+    phases: [
+      { label: 'Inspire', seconds: 5.5, scale: 1.18, cue: 'in' },
+      { label: 'Solte', seconds: 5.5, scale: 0.84, cue: 'out' },
+    ],
+  },
+  {
+    id: 'bhramari',
+    name: 'Abelha',
+    ratio: '4 · 8 hum',
+    origin: 'Bhramari · Pranayama',
+    description: 'Solte o ar com um zumbido suave ("hummm") de boca fechada.',
+    feeling: 'Vibração macia na garganta que abafa pensamentos repetitivos.',
+    phases: [
+      { label: 'Inspire', seconds: 4, scale: 1.18, cue: 'in' },
+      { label: 'Zumbido suave', seconds: 8, scale: 0.82, cue: 'out' },
     ],
   },
 ];

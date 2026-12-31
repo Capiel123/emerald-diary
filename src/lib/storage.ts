@@ -1,4 +1,10 @@
-import type { AppData, JournalEntry, MeditationModeId, MeditationSession } from '../types';
+import type {
+  AppData,
+  BreathPatternId,
+  JournalEntry,
+  MeditationModeId,
+  MeditationSession,
+} from '../types';
 
 const STORAGE_KEY = 'emerald-diary:v1';
 
@@ -69,6 +75,14 @@ export function createId(prefix: string): string {
 }
 
 const VALID_SOUNDSCAPES = new Set(['silencio', 'caverna', 'chuva', 'marrom']);
+const VALID_BREATH_PATTERNS = new Set<BreathPatternId>([
+  '4-7-8',
+  '2-1',
+  'quadrada',
+  'suspiro',
+  'coerente',
+  'bhramari',
+]);
 const VALID_MEDITATION_MODES = new Set<MeditationModeId>([
   'body-scan',
   'respiracao',
@@ -85,6 +99,11 @@ function normalizeSettings(partial?: Partial<AppData['settings']>): AppData['set
   };
   if (!VALID_SOUNDSCAPES.has(merged.soundscapePreset)) {
     merged.soundscapePreset = 'caverna';
+  }
+  if ((merged.preferredBreathPattern as string) === 'relaxante') {
+    merged.preferredBreathPattern = '4-7-8';
+  } else if (!VALID_BREATH_PATTERNS.has(merged.preferredBreathPattern)) {
+    merged.preferredBreathPattern = 'quadrada';
   }
   const uniquePinned = Array.isArray(merged.pinnedMeditationModes)
     ? Array.from(new Set(merged.pinnedMeditationModes)).filter((id): id is MeditationModeId =>

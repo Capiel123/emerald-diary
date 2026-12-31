@@ -10,7 +10,13 @@ export type MeditationModeId =
   | 'nsdr'
   | 'metta';
 
-export type BreathPatternId = 'quadrada' | 'relaxante';
+export type BreathPatternId =
+  | '4-7-8'
+  | '2-1'
+  | 'quadrada'
+  | 'suspiro'
+  | 'coerente'
+  | 'bhramari';
 
 export type TabId = 'home' | 'journal' | 'meditate' | 'journey' | 'habits';
 
