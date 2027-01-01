@@ -472,6 +472,17 @@ export const MEDITATION_MODES: MeditationModeDefinition[] = [
     presets: [5, 10, 15, 20],
     defaultMinutes: 10,
   },
+  {
+    id: 'hipnose',
+    name: 'Auto-hipnose',
+    shortName: 'Hipnose',
+    description: 'Indução calma com relaxamento, contagem regressiva e sugestão positiva — sempre no controle.',
+    scienceNote: 'A auto-hipnose reduz ansiedade e estresse com efeito moderado a grande (meta-análise de 22 RCTs; APA).',
+    feelingHint: 'Corpo pesado e mente focada, calma e muito receptiva a boas intenções.',
+    safetyNote: 'Pratique sentado ou deitado, nunca dirigindo.',
+    presets: [5, 10, 15, 20],
+    defaultMinutes: 10,
+  },
 ];
 
 export const MALA_TARGETS = [27, 54, 108];
@@ -691,6 +702,29 @@ export const EV_CUES: BodyScanCue[] = [
   {
     area: 'Acomodação',
     instruction: 'Aos poucos desacelere o movimento. Deixe a energia se acomodar pelo corpo inteiro em calma.',
+  },
+];
+
+export const HYPNO_CUES: BodyScanCue[] = [
+  {
+    area: 'Foco & Pálpebras',
+    instruction: 'Fixe a atenção na respiração. Ao soltar o ar, deixe as pálpebras ficarem mais pesadas e tranquilas.',
+  },
+  {
+    area: 'Descida Suave',
+    instruction: 'Conte devagar de cinco até um. A cada número, o corpo relaxa mais fundo e você continua no controle.',
+  },
+  {
+    area: 'Lugar Calmo',
+    instruction: 'Imagine um espaço seguro e sereno. Observe as cores, o som e a sensação de paz ao redor.',
+  },
+  {
+    area: 'Sugestão Positiva',
+    instruction: 'Repita mentalmente: minha mente fica clara e calma, e eu conduzo meu dia com leveza e presença.',
+  },
+  {
+    area: 'Retorno Lúcido',
+    instruction: 'Conte mentalmente até três. Ao voltar, traga essa tranquilidade calma e atenção desperta com você.',
   },
 ];
 

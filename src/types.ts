@@ -36,7 +36,8 @@ export type MeditationModeId =
   | 'caminhada'
   | 'rotina'
   | 'confianca'
-  | 'senso';
+  | 'senso'
+  | 'hipnose';
 
 export type BreathPatternId =
   | '4-7-8'

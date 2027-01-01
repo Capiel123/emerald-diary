@@ -28,6 +28,7 @@ import {
   Droplets,
   Compass,
   Feather,
+  Orbit,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -40,7 +41,7 @@ import {
   BODY_SCAN_CUES,
   BREATH_PATTERNS,
   CONFIDENCE_CUES,
-  EV_CUES,
+  HYPNO_CUES,
   MALA_TARGETS,
   MANTRA_SUGGESTIONS,
   MEDITATION_MODES,
@@ -100,7 +101,7 @@ function getGuidedCuesForMode(mode: MeditationModeId): { cues: BodyScanCue[]; pr
   if (mode === 'rotina') return { cues: ROUTINE_CUES, prefix: 'routine' };
   if (mode === 'confianca') return { cues: CONFIDENCE_CUES, prefix: 'conf' };
   if (mode === 'senso') return { cues: SENSO_CUES, prefix: 'senso' };
-  if (mode === 'ev') return { cues: EV_CUES, prefix: 'ev' };
+  if (mode === 'hipnose') return { cues: HYPNO_CUES, prefix: 'hypno' };
   return null;
 }
 
@@ -149,6 +150,7 @@ export default function MeditateView({
   const [malaCount, setMalaCount] = useState<number>(0);
   const [evPosition, setEvPosition] = useState<number>(0.15);
   const evDirectionRef = useRef<1 | -1>(1);
+  const evTurnCountRef = useRef<number>(0);
   const [tratakaFullscreen, setTratakaFullscreen] = useState(false);
   const [tratakaHudVisible, setTratakaHudVisible] = useState(true);
   const lastIntervalMarkRef = useRef<number>(0);
@@ -287,7 +289,7 @@ export default function MeditateView({
     return () => window.clearInterval(id);
   }, [status, isWimHof, isMantra, settings.chimeEnabled, settings.hapticsEnabled, settings.voiceEnabled, settings.voiceVolume]);
 
-  // EV / MBE vertical wave animation + accelerating haptic pulse for eyes-closed practice
+  // EV / MBE vertical wave animation + accelerating haptic pulse + interactive voice for eyes-closed practice
   useEffect(() => {
     if (status !== 'running' || !isEv) return;
     const id = window.setInterval(() => {
@@ -298,17 +300,27 @@ export default function MeditateView({
         if (next >= 1) {
           next = 1;
           evDirectionRef.current = -1;
+          evTurnCountRef.current += 1;
           triggerHaptic(HAPTIC_PATTERNS.evFast, settings.hapticsEnabled ?? true);
+          if (settings.voiceEnabled && !voiceGuide.isBusy()) {
+            const turn = evTurnCountRef.current;
+            const cueId = turn % 6 === 0 && progress < 0.72 ? 'ev-feel' : 'ev-top';
+            void voiceGuide.speakCue(cueId, { volume: settings.voiceVolume });
+          }
         } else if (next <= 0) {
           next = 0;
           evDirectionRef.current = 1;
+          evTurnCountRef.current += 1;
           triggerHaptic(HAPTIC_PATTERNS.evFast, settings.hapticsEnabled ?? true);
+          if (settings.voiceEnabled && !voiceGuide.isBusy()) {
+            void voiceGuide.speakCue('ev-bottom', { volume: settings.voiceVolume });
+          }
         }
         return next;
       });
     }, 90);
     return () => window.clearInterval(id);
-  }, [status, isEv, progress, settings.hapticsEnabled]);
+  }, [status, isEv, progress, settings.hapticsEnabled, settings.voiceEnabled, settings.voiceVolume]);
 
   // Vipassana / Open Observation interval bell (3 or 5 min)
   useEffect(() => {
@@ -560,6 +572,13 @@ export default function MeditateView({
               initialDelayMs: 700,
               rate: 0.9,
             });
+          } else if (isEv) {
+            evTurnCountRef.current = 0;
+            await voiceGuide.preloadCues(['ev-0', 'ev-top', 'ev-bottom', 'ev-feel']);
+            void voiceGuide.speakSequence(['ev-0'], {
+              volume: settings.voiceVolume,
+              initialDelayMs: 700,
+            });
           } else if (guidedPack) {
             const sequence =
               minutes >= 3
@@ -736,6 +755,7 @@ export default function MeditateView({
     if (id === 'rotina') return <Droplets size={size} />;
     if (id === 'confianca') return <Compass size={size} />;
     if (id === 'senso') return <Feather size={size} />;
+    if (id === 'hipnose') return <Orbit size={size} />;
     return <Sparkles size={size} />;
   };
 
@@ -945,9 +965,11 @@ export default function MeditateView({
                         ? 'Ônibus, Uber ou antes de entrar'
                         : mode === 'senso'
                           ? 'Sem meta · apenas sensação e presença'
-                          : guidedPack
-                            ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
-                            : 'Silêncio livre com sino suave'}
+                          : mode === 'hipnose'
+                            ? 'Sentado ou deitado · você no controle'
+                            : guidedPack
+                              ? `${activeMode.shortName} guiado · ${settings.voiceEnabled ? 'voz ligada' : 'olhos abertos'}`
+                              : 'Silêncio livre com sino suave'}
           </p>
         )}
 

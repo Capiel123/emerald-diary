@@ -2,6 +2,7 @@ import {
   BODY_SCAN_CUES,
   CONFIDENCE_CUES,
   EV_CUES,
+  HYPNO_CUES,
   MANTRA_SUGGESTIONS,
   METTA_CUES,
   NSDR_CUES,
@@ -98,6 +99,14 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
   ...EV_CUES.map((cue, idx) => ({
     id: `ev-${idx}`,
     file: `ev-${idx}.mp3`,
+    text: `${cue.area}. ${cue.instruction}`,
+  })),
+  { id: 'ev-top', file: 'ev-top.mp3', text: 'Topo.' },
+  { id: 'ev-bottom', file: 'ev-bottom.mp3', text: 'Embaixo.' },
+  { id: 'ev-feel', file: 'ev-feel.mp3', text: 'Sinta a energia passando pelo corpo.' },
+  ...HYPNO_CUES.map((cue, idx) => ({
+    id: `hypno-${idx}`,
+    file: `hypno-${idx}.mp3`,
     text: `${cue.area}. ${cue.instruction}`,
   })),
   ...MANTRA_SUGGESTIONS.map((phrase, idx) => ({
