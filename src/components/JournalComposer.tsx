@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshCw,
   Check,
@@ -15,6 +15,7 @@ import type {
   DbtCardData,
   DreamMetaData,
   JournalEntry,
+  JournalEntrySection,
   JournalTechniqueId,
   JournalTemplateGroup,
   MoodId,
@@ -26,11 +27,19 @@ import {
   DREAM_STATES,
   JOURNAL_TEMPLATE_GROUPS,
   MOODS,
+  TECHNIQUES,
   getTechniqueById,
   getTechniquesByGroup,
   getTemplateGroupById,
 } from '../data/prompts';
-import { createId, toLocalDateKey } from '../lib/storage';
+import {
+  clearJournalDraft,
+  createId,
+  loadJournalDraft,
+  normalizeEntrySections,
+  saveJournalDraft,
+  toLocalDateKey,
+} from '../lib/storage';
 import { playFinishChime } from '../lib/chime';
 
 interface JournalComposerProps {
@@ -66,6 +75,15 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | nul
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
+const DEFAULT_DBT_CARD: DbtCardData = { mood: 3, stress: 2, sleep: 3, skills: [] };
+const DEFAULT_DREAM: DreamMetaData = {
+  mode: 'acordar',
+  title: '',
+  atmosphere: '',
+  symbols: '',
+  states: [],
+};
+
 function buildInitialPrompts(techId: JournalTechniqueId): PromptAnswer[] {
   const tech = getTechniqueById(techId);
   return tech.defaultPrompts.map((question, idx) => ({
@@ -73,6 +91,76 @@ function buildInitialPrompts(techId: JournalTechniqueId): PromptAnswer[] {
     question,
     answer: '',
   }));
+}
+
+function hydratePromptsForTechnique(
+  techId: JournalTechniqueId,
+  savedPrompts?: PromptAnswer[]
+): PromptAnswer[] {
+  const base = buildInitialPrompts(techId);
+  if (!Array.isArray(savedPrompts) || savedPrompts.length === 0) return base;
+
+  const matchedSaved = new Set<number>();
+
+  const hydrated = base.map((slot, idx) => {
+    // 1. Exact ID match
+    let foundIdx = savedPrompts.findIndex(
+      (sp, sIdx) => !matchedSaved.has(sIdx) && sp.id === slot.id
+    );
+    // 2. Trailing numeric index match (e.g. legacy ID format)
+    if (foundIdx === -1) {
+      foundIdx = savedPrompts.findIndex((sp, sIdx) => {
+        if (matchedSaved.has(sIdx) || typeof sp.id !== 'string') return false;
+        const match = sp.id.match(/_(\d+)$/);
+        return match ? Number(match[1]) === idx : false;
+      });
+    }
+    // 3. Question text match
+    if (foundIdx === -1) {
+      foundIdx = savedPrompts.findIndex(
+        (sp, sIdx) => !matchedSaved.has(sIdx) && sp.question.trim() === slot.question.trim()
+      );
+    }
+
+    if (foundIdx !== -1) {
+      matchedSaved.add(foundIdx);
+      const saved = savedPrompts[foundIdx];
+      return {
+        ...slot,
+        question: saved.question || slot.question,
+        answer: saved.answer ?? '',
+      };
+    }
+
+    return slot;
+  });
+
+  // Append any extra unmatched legacy prompts so nothing is ever lost when editing
+  savedPrompts.forEach((sp, sIdx) => {
+    if (!matchedSaved.has(sIdx) && (sp.answer?.trim() || sp.question?.trim())) {
+      hydrated.push({
+        id: sp.id || `p_${techId}_extra_${sIdx}`,
+        question: sp.question,
+        answer: sp.answer ?? '',
+      });
+    }
+  });
+
+  return hydrated;
+}
+
+function isDreamMetaFilled(dream: DreamMetaData): boolean {
+  return Boolean(
+    dream.title.trim() ||
+      dream.atmosphere.trim() ||
+      dream.symbols.trim() ||
+      dream.states.length > 0
+  );
+}
+
+function countFilledPrompts(list?: PromptAnswer[]): number {
+  if (!Array.isArray(list)) return 0;
+  return list.filter((p) => p.answer.trim().length > 0).length;
 }
 
 export default function JournalComposer({
@@ -87,36 +175,94 @@ export default function JournalComposer({
   onSave,
   onCancel,
 }: JournalComposerProps) {
-  const initialTech = editingEntry?.technique ?? 'checkin';
+  const todayKey = toLocalDateKey();
+  const resolvedDate = editingEntry?.date ?? targetDate ?? todayKey;
+
   const [group, setGroup] = useState<JournalTemplateGroup>(
     editingEntry ? getTechniqueById(editingEntry.technique).group : initialGroup ?? 'livre'
   );
   const [technique, setTechnique] = useState<JournalTechniqueId>(
-    editingEntry ? initialTech : initialGroup ? getTemplateGroupById(initialGroup).defaultTechnique : initialTech
+    editingEntry
+      ? editingEntry.technique
+      : initialGroup
+        ? getTemplateGroupById(initialGroup).defaultTechnique
+        : 'checkin'
   );
   const [mood, setMood] = useState<MoodId>(editingEntry?.mood ?? initialMood ?? 'sereno');
   const [tags, setTags] = useState<string[]>(editingEntry?.tags ?? []);
-  const [promptIndexes, setPromptIndexes] = useState<number[]>([]);
-  const [prompts, setPrompts] = useState<PromptAnswer[]>(() =>
-    editingEntry ? editingEntry.prompts : buildInitialPrompts(technique)
-  );
+  const [draftByTech, setDraftByTech] = useState<
+    Partial<Record<JournalTechniqueId, PromptAnswer[]>>
+  >(() => ({
+    [editingEntry
+      ? editingEntry.technique
+      : initialGroup
+        ? getTemplateGroupById(initialGroup).defaultTechnique
+        : 'checkin']: hydratePromptsForTechnique(
+      editingEntry
+        ? editingEntry.technique
+        : initialGroup
+          ? getTemplateGroupById(initialGroup).defaultTechnique
+          : 'checkin',
+      editingEntry?.prompts
+    ),
+  }));
+  const [promptIndexesByTech, setPromptIndexesByTech] = useState<
+    Partial<Record<JournalTechniqueId, number[]>>
+  >({});
   const [dbtCard, setDbtCard] = useState<DbtCardData>(
-    editingEntry?.dbtCard ?? { mood: 3, stress: 2, sleep: 3, skills: [] }
+    editingEntry?.dbtCard ?? DEFAULT_DBT_CARD
   );
-  const [dream, setDream] = useState<DreamMetaData>(
-    editingEntry?.dream ?? {
-      mode: 'acordar',
-      title: '',
-      atmosphere: '',
-      symbols: '',
-      states: [],
-    }
-  );
+  const [dbtTouched, setDbtTouched] = useState<boolean>(Boolean(editingEntry?.dbtCard));
+  const [dream, setDream] = useState<DreamMetaData>(editingEntry?.dream ?? DEFAULT_DREAM);
   const [dumpRunning, setDumpRunning] = useState(false);
   const [dumpSeconds, setDumpSeconds] = useState(300);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const speechAvailable = Boolean(getSpeechRecognitionCtor());
+  const draftHydratedRef = useRef(false);
+  const wasEditingRef = useRef(Boolean(editingEntry));
+  const speechTechRef = useRef<JournalTechniqueId>(technique);
+
+  useEffect(() => {
+    speechTechRef.current = technique;
+  }, [technique]);
+
+  // Hydrate persistent draft once on mount (or when exiting edit mode) for matching target date
+  useEffect(() => {
+    if (editingEntry) {
+      wasEditingRef.current = true;
+      return;
+    }
+
+    const shouldRestore = !draftHydratedRef.current || wasEditingRef.current;
+    wasEditingRef.current = false;
+    if (!shouldRestore) return;
+    draftHydratedRef.current = true;
+
+    const saved = loadJournalDraft();
+    if (!saved || saved.targetDate !== resolvedDate) return;
+
+    setGroup(initialGroup ?? saved.group);
+    const nextTech = initialGroup
+      ? getTemplateGroupById(initialGroup).defaultTechnique
+      : saved.technique;
+    setTechnique(nextTech);
+    setMood(initialMood ?? saved.mood);
+    setTags(saved.tags);
+    const nextDraftByTech: Partial<Record<JournalTechniqueId, PromptAnswer[]>> = {
+      ...saved.draftByTech,
+    };
+    if (!nextDraftByTech[nextTech]) {
+      nextDraftByTech[nextTech] = buildInitialPrompts(nextTech);
+    }
+    setDraftByTech(nextDraftByTech);
+    setPromptIndexesByTech(saved.promptIndexesByTech);
+    setDbtCard(saved.dbtCard);
+    setDbtTouched(saved.dbtTouched);
+    setDream(saved.dream);
+    // Intentionally run on mount / edit toggle / targetDate change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingEntry, resolvedDate]);
 
   useEffect(() => {
     if (initialMood && !editingEntry) setMood(initialMood);
@@ -127,35 +273,103 @@ export default function JournalComposer({
       const nextTech = getTemplateGroupById(initialGroup).defaultTechnique;
       setGroup(initialGroup);
       setTechnique(nextTech);
-      setPrompts(buildInitialPrompts(nextTech));
-      setPromptIndexes([]);
+      setDraftByTech((prev) =>
+        prev[nextTech] ? prev : { ...prev, [nextTech]: buildInitialPrompts(nextTech) }
+      );
       onConsumeInitialGroup?.();
     }
   }, [initialGroup, editingEntry, onConsumeInitialGroup]);
 
+  // Hydrate ALL sections when editing an existing entry
   useEffect(() => {
-    if (editingEntry) {
-      setGroup(getTechniqueById(editingEntry.technique).group);
-      setTechnique(editingEntry.technique);
-      setMood(editingEntry.mood);
-      setTags(editingEntry.tags);
-      setPrompts(
-        editingEntry.prompts.length > 0
-          ? editingEntry.prompts
-          : buildInitialPrompts(editingEntry.technique)
-      );
-      setDbtCard(editingEntry.dbtCard ?? { mood: 3, stress: 2, sleep: 3, skills: [] });
-      setDream(
-        editingEntry.dream ?? {
-          mode: 'acordar',
-          title: '',
-          atmosphere: '',
-          symbols: '',
-          states: [],
-        }
-      );
+    if (!editingEntry) return;
+    const sections = normalizeEntrySections(editingEntry);
+    const firstTech = sections[0]?.technique ?? editingEntry.technique;
+
+    const nextDraftByTech: Partial<Record<JournalTechniqueId, PromptAnswer[]>> = {};
+    let nextDbtCard: DbtCardData = DEFAULT_DBT_CARD;
+    let nextDbtTouched = false;
+    let nextDream: DreamMetaData = DEFAULT_DREAM;
+
+    for (const sec of sections) {
+      nextDraftByTech[sec.technique] = hydratePromptsForTechnique(sec.technique, sec.prompts);
+      if (sec.dbtCard) {
+        nextDbtCard = {
+          mood: sec.dbtCard.mood,
+          stress: sec.dbtCard.stress,
+          sleep: sec.dbtCard.sleep,
+          skills: [...sec.dbtCard.skills],
+        };
+        nextDbtTouched = true;
+      }
+      if (sec.dream) {
+        nextDream = {
+          mode: sec.dream.mode,
+          title: sec.dream.title,
+          atmosphere: sec.dream.atmosphere,
+          symbols: sec.dream.symbols,
+          states: [...sec.dream.states],
+        };
+      }
     }
+
+    if (!nextDraftByTech[firstTech]) {
+      nextDraftByTech[firstTech] = buildInitialPrompts(firstTech);
+    }
+
+    setGroup(getTechniqueById(firstTech).group);
+    setTechnique(firstTech);
+    setMood(editingEntry.mood);
+    setTags(Array.isArray(editingEntry.tags) ? [...editingEntry.tags] : []);
+    setDraftByTech(nextDraftByTech);
+    setPromptIndexesByTech({});
+    setDbtCard(nextDbtCard);
+    setDbtTouched(nextDbtTouched);
+    setDream(nextDream);
   }, [editingEntry]);
+
+  // Auto-save draft to localStorage while composing a new entry
+  useEffect(() => {
+    if (editingEntry || !draftHydratedRef.current) return;
+
+    const hasAnyPromptText = Object.values(draftByTech).some((list) => countFilledPrompts(list) > 0);
+    const hasMeaningfulDraft =
+      hasAnyPromptText ||
+      dbtTouched ||
+      isDreamMetaFilled(dream) ||
+      tags.length > 0 ||
+      mood !== 'sereno';
+
+    if (hasMeaningfulDraft) {
+      saveJournalDraft({
+        targetDate: resolvedDate,
+        group,
+        technique,
+        mood,
+        tags,
+        draftByTech,
+        promptIndexesByTech,
+        dbtCard,
+        dbtTouched,
+        dream,
+        savedAt: new Date().toISOString(),
+      });
+    } else {
+      clearJournalDraft();
+    }
+  }, [
+    editingEntry,
+    resolvedDate,
+    group,
+    technique,
+    mood,
+    tags,
+    draftByTech,
+    promptIndexesByTech,
+    dbtCard,
+    dbtTouched,
+    dream,
+  ]);
 
   useEffect(() => {
     if (!dumpRunning) return;
@@ -176,30 +390,60 @@ export default function JournalComposer({
     return () => recognitionRef.current?.stop();
   }, []);
 
-  const todayKey = toLocalDateKey();
+  const hasFilledContent = (techId: JournalTechniqueId): boolean => {
+    if (countFilledPrompts(draftByTech[techId]) > 0) return true;
+    if (techId === 'dbt-card' && dbtTouched) return true;
+    if (techId === 'sonhos' && isDreamMetaFilled(dream)) return true;
+    return false;
+  };
+
+  const filledTechs = useMemo(
+    () =>
+      TECHNIQUES.filter((t) => {
+        if (countFilledPrompts(draftByTech[t.id]) > 0) return true;
+        if (t.id === 'dbt-card' && dbtTouched) return true;
+        if (t.id === 'sonhos' && isDreamMetaFilled(dream)) return true;
+        return false;
+      }),
+    [draftByTech, dbtTouched, dream]
+  );
+
+  const filledGroups = useMemo(
+    () => new Set<JournalTemplateGroup>(filledTechs.map((t) => t.group)),
+    [filledTechs]
+  );
+
   const activeTech = getTechniqueById(technique);
+  const activePrompts = draftByTech[technique] ?? buildInitialPrompts(technique);
   const groupTechniques = getTechniquesByGroup(group);
   const isDream = technique === 'sonhos';
   const isDbtCard = technique === 'dbt-card';
   const isYearEnd = technique === 'retrospectiva-ano';
-  const resolvedDate = editingEntry?.date ?? targetDate ?? todayKey;
   const isRetroactive = !editingEntry && resolvedDate !== todayKey;
+
+  const ensureTechInitialized = (techId: JournalTechniqueId) => {
+    setDraftByTech((prev) =>
+      prev[techId] ? prev : { ...prev, [techId]: buildInitialPrompts(techId) }
+    );
+  };
 
   const handleSelectGroup = (nextGroup: JournalTemplateGroup) => {
     setGroup(nextGroup);
-    const nextTech = getTemplateGroupById(nextGroup).defaultTechnique;
+    const groupTechs = getTechniquesByGroup(nextGroup);
+    const alreadyFilledInGroup = groupTechs.find((t) => hasFilledContent(t.id));
+    const nextTech =
+      alreadyFilledInGroup?.id ?? getTemplateGroupById(nextGroup).defaultTechnique;
     setTechnique(nextTech);
-    setPrompts(buildInitialPrompts(nextTech));
-    setPromptIndexes([]);
+    ensureTechInitialized(nextTech);
     setDumpRunning(false);
     setDumpSeconds(300);
   };
 
   const handleSelectTechnique = (nextId: JournalTechniqueId) => {
     if (nextId === technique) return;
+    setGroup(getTechniqueById(nextId).group);
     setTechnique(nextId);
-    setPrompts(buildInitialPrompts(nextId));
-    setPromptIndexes([]);
+    ensureTechInitialized(nextId);
     setDumpRunning(false);
     setDumpSeconds(300);
   };
@@ -207,21 +451,33 @@ export default function JournalComposer({
   const handleSwapPrompt = (idx: number) => {
     const pool = activeTech.altPrompts[idx];
     if (!pool || pool.length <= 1) return;
-    const nextIndex = ((promptIndexes[idx] ?? 0) + 1) % pool.length;
-    setPromptIndexes((prev) => {
-      const copy = [...prev];
+    const currentIndexes = promptIndexesByTech[technique] ?? [];
+    const nextIndex = ((currentIndexes[idx] ?? 0) + 1) % pool.length;
+
+    setPromptIndexesByTech((prev) => {
+      const copy = [...(prev[technique] ?? [])];
       copy[idx] = nextIndex;
-      return copy;
+      return { ...prev, [technique]: copy };
     });
-    setPrompts((prev) =>
-      prev.map((item, i) => (i === idx ? { ...item, question: pool[nextIndex] } : item))
-    );
+    setDraftByTech((prev) => {
+      const current = prev[technique] ?? buildInitialPrompts(technique);
+      return {
+        ...prev,
+        [technique]: current.map((item, i) =>
+          i === idx ? { ...item, question: pool[nextIndex] } : item
+        ),
+      };
+    });
   };
 
   const handleAnswerChange = (idx: number, value: string) => {
-    setPrompts((prev) =>
-      prev.map((item, i) => (i === idx ? { ...item, answer: value } : item))
-    );
+    setDraftByTech((prev) => {
+      const current = prev[technique] ?? buildInitialPrompts(technique);
+      return {
+        ...prev,
+        [technique]: current.map((item, i) => (i === idx ? { ...item, answer: value } : item)),
+      };
+    });
   };
 
   const toggleDictation = () => {
@@ -242,13 +498,18 @@ export default function JournalComposer({
         .join(' ')
         .trim();
       if (!transcript) return;
-      setPrompts((prev) =>
-        prev.map((item, idx) =>
-          idx === 0
-            ? { ...item, answer: item.answer ? `${item.answer} ${transcript}` : transcript }
-            : item
-        )
-      );
+      const targetTech = speechTechRef.current;
+      setDraftByTech((prev) => {
+        const current = prev[targetTech] ?? buildInitialPrompts(targetTech);
+        return {
+          ...prev,
+          [targetTech]: current.map((item, idx) =>
+            idx === 0
+              ? { ...item, answer: item.answer ? `${item.answer} ${transcript}` : transcript }
+              : item
+          ),
+        };
+      });
     };
     recognition.onerror = () => setIsListening(false);
     recognition.onend = () => setIsListening(false);
@@ -263,12 +524,59 @@ export default function JournalComposer({
     );
   };
 
+  const resetComposer = () => {
+    setTags([]);
+    setDraftByTech({ [technique]: buildInitialPrompts(technique) });
+    setPromptIndexesByTech({});
+    setDbtCard(DEFAULT_DBT_CARD);
+    setDbtTouched(false);
+    setDream({ ...DEFAULT_DREAM, mode: dream.mode });
+    setDumpRunning(false);
+    setDumpSeconds(300);
+  };
+
+  const handleClearDraft = () => {
+    clearJournalDraft();
+    setMood('sereno');
+    resetComposer();
+  };
+
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const now = new Date().toISOString();
-    const filledPrompts = prompts
-      .map((item) => ({ ...item, answer: item.answer.trim() }))
-      .filter((item) => item.answer.length > 0);
+
+    const buildSection = (techId: JournalTechniqueId): JournalEntrySection => {
+      const filledPrompts = (draftByTech[techId] ?? [])
+        .map((item) => ({ ...item, answer: item.answer.trim() }))
+        .filter((item) => item.answer.length > 0);
+
+      const sec: JournalEntrySection = {
+        technique: techId,
+        prompts: filledPrompts,
+      };
+      if (techId === 'dbt-card') {
+        sec.dbtCard = { ...dbtCard, skills: [...dbtCard.skills] };
+      }
+      if (techId === 'sonhos') {
+        sec.dream = {
+          ...dream,
+          title: dream.title.trim(),
+          atmosphere: dream.atmosphere.trim(),
+          symbols: dream.symbols.trim(),
+          states: [...dream.states],
+        };
+      }
+      return sec;
+    };
+
+    const collectedSections = filledTechs.map((t) => buildSection(t.id));
+    const sections =
+      collectedSections.length > 0 ? collectedSections : [buildSection(technique)];
+
+    const primary = sections[0];
+    const dbtSection = sections.find((s) => s.dbtCard);
+    const dreamSection = sections.find((s) => s.dream);
+    const hasYearEnd = sections.some((s) => s.technique === 'retrospectiva-ano');
 
     onSave({
       id: editingEntry?.id ?? createId('j'),
@@ -277,39 +585,46 @@ export default function JournalComposer({
       updatedAt: now,
       retroactive: editingEntry?.retroactive ?? (isRetroactive ? true : undefined),
       loggedAt: editingEntry?.loggedAt ?? (isRetroactive ? now : undefined),
-      yearEndYear: isYearEnd ? (editingEntry?.yearEndYear ?? yearEndYear ?? new Date().getFullYear()) : undefined,
-      mood,
-      technique,
-      tags,
-      prompts: filledPrompts,
-      dbtCard: isDbtCard ? dbtCard : undefined,
-      dream: isDream
-        ? {
-            ...dream,
-            title: dream.title.trim(),
-            atmosphere: dream.atmosphere.trim(),
-            symbols: dream.symbols.trim(),
-          }
+      yearEndYear: hasYearEnd
+        ? (editingEntry?.yearEndYear ?? yearEndYear ?? new Date().getFullYear())
         : undefined,
+      mood,
+      technique: primary.technique,
+      tags,
+      prompts: primary.prompts,
+      dbtCard: dbtSection?.dbtCard,
+      dream: dreamSection?.dream,
+      sections,
     });
 
     if (!editingEntry) {
+      clearJournalDraft();
       if (isRetroactive) onConsumeTargetDate?.();
-      setTags([]);
-      setPrompts(buildInitialPrompts(technique));
-      setPromptIndexes([]);
-      setDumpRunning(false);
-      setDumpSeconds(300);
-      if (isDbtCard) setDbtCard({ mood: 3, stress: 2, sleep: 3, skills: [] });
-      if (isDream) {
-        setDream({ mode: dream.mode, title: '', atmosphere: '', symbols: '', states: [] });
-      }
+      resetComposer();
     }
   };
 
   const dumpDisplay = `${String(Math.floor(dumpSeconds / 60)).padStart(2, '0')}:${String(
     dumpSeconds % 60
   ).padStart(2, '0')}`;
+
+  const draftBadgeLabel = (techId: JournalTechniqueId): string => {
+    const tech = getTechniqueById(techId);
+    const promptCount = countFilledPrompts(draftByTech[techId]);
+    if (techId === 'dbt-card') {
+      return promptCount > 0 ? `${tech.shortName} · 0–5 + ${promptCount}` : `${tech.shortName} · 0–5`;
+    }
+    if (techId === 'sonhos' && isDreamMetaFilled(dream)) {
+      return promptCount > 0 ? `${tech.shortName} · ${promptCount + 1}` : tech.shortName;
+    }
+    return promptCount > 0 ? `${tech.shortName} · ${promptCount}` : tech.shortName;
+  };
+
+  const submitLabel = editingEntry
+    ? 'Salvar alterações'
+    : filledTechs.length > 1
+      ? `Guardar página (${filledTechs.length} modos)`
+      : 'Guardar página';
 
   return (
     <form
@@ -374,39 +689,54 @@ export default function JournalComposer({
       )}
 
       <div className="pill-row" role="tablist" aria-label="Templates de diário">
-        {JOURNAL_TEMPLATE_GROUPS.map((tpl) => (
-          <button
-            key={tpl.id}
-            type="button"
-            role="tab"
-            aria-selected={group === tpl.id}
-            className={`pill ${
-              group === tpl.id
-                ? tpl.id === 'sonhos'
-                  ? 'pill--calm-active'
-                  : 'pill--active'
-                : ''
-            }`}
-            onClick={() => handleSelectGroup(tpl.id)}
-          >
-            {tpl.name}
-          </button>
-        ))}
+        {JOURNAL_TEMPLATE_GROUPS.map((tpl) => {
+          const hasGroupContent = filledGroups.has(tpl.id);
+          return (
+            <button
+              key={tpl.id}
+              type="button"
+              role="tab"
+              aria-selected={group === tpl.id}
+              className={`pill ${
+                group === tpl.id
+                  ? tpl.id === 'sonhos'
+                    ? 'pill--calm-active'
+                    : 'pill--active'
+                  : ''
+              }`}
+              onClick={() => handleSelectGroup(tpl.id)}
+            >
+              <span>{tpl.name}</span>
+              {hasGroupContent && (
+                <span
+                  className="pill-filled-dot"
+                  aria-label="Com conteúdo preenchido"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {groupTechniques.length > 1 && (
         <div className="submode-row" aria-label="Submodo do template" style={{ marginTop: -4 }}>
-          {groupTechniques.map((tech) => (
-            <button
-              key={tech.id}
-              type="button"
-              className={`submode-chip ${technique === tech.id ? 'submode-chip--active' : ''}`}
-              onClick={() => handleSelectTechnique(tech.id)}
-            >
-              <span>{tech.shortName}</span>
-              <span className="submode-chip__time">{tech.durationHint}</span>
-            </button>
-          ))}
+          {groupTechniques.map((tech) => {
+            const isFilled = hasFilledContent(tech.id);
+            return (
+              <button
+                key={tech.id}
+                type="button"
+                className={`submode-chip ${technique === tech.id ? 'submode-chip--active' : ''} ${
+                  isFilled ? 'submode-chip--filled' : ''
+                }`}
+                onClick={() => handleSelectTechnique(tech.id)}
+              >
+                {isFilled && <Check size={11} aria-hidden="true" />}
+                <span>{tech.shortName}</span>
+                <span className="submode-chip__time">{tech.durationHint}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -443,28 +773,26 @@ export default function JournalComposer({
         </div>
       )}
 
-      {!isDbtCard && !isDream && (
-        <div className="stack-sm">
-          <span className="micro-copy" style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Sentimento agora
-          </span>
-          <div className="mood-strip">
-            {MOODS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={`mood-chip ${mood === option.id ? 'mood-chip--active' : ''}`}
-                onClick={() => setMood(option.id)}
-              >
-                <span className="mood-chip__emoji" aria-hidden="true">
-                  {option.emoji}
-                </span>
-                <span className="mood-chip__label">{option.label}</span>
-              </button>
-            ))}
-          </div>
+      <div className="stack-sm">
+        <span className="micro-copy" style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
+          Sentimento agora
+        </span>
+        <div className="mood-strip">
+          {MOODS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`mood-chip ${mood === option.id ? 'mood-chip--active' : ''}`}
+              onClick={() => setMood(option.id)}
+            >
+              <span className="mood-chip__emoji" aria-hidden="true">
+                {option.emoji}
+              </span>
+              <span className="mood-chip__label">{option.label}</span>
+            </button>
+          ))}
         </div>
-      )}
+      </div>
 
       {isDbtCard && (
         <div className="stack-md">
@@ -483,7 +811,10 @@ export default function JournalComposer({
                     key={value}
                     type="button"
                     className={`scale-btn ${dbtCard[metric.key] === value ? 'scale-btn--active' : ''}`}
-                    onClick={() => setDbtCard((prev) => ({ ...prev, [metric.key]: value }))}
+                    onClick={() => {
+                      setDbtTouched(true);
+                      setDbtCard((prev) => ({ ...prev, [metric.key]: value }));
+                    }}
                   >
                     {value}
                   </button>
@@ -500,14 +831,15 @@ export default function JournalComposer({
                   key={skill}
                   type="button"
                   className={`tag-chip ${dbtCard.skills.includes(skill) ? 'tag-chip--active' : ''}`}
-                  onClick={() =>
+                  onClick={() => {
+                    setDbtTouched(true);
                     setDbtCard((prev) => ({
                       ...prev,
                       skills: prev.skills.includes(skill)
                         ? prev.skills.filter((s) => s !== skill)
                         : [...prev.skills, skill],
-                    }))
-                  }
+                    }));
+                  }}
                 >
                   {skill}
                 </button>
@@ -579,13 +911,13 @@ export default function JournalComposer({
       )}
 
       <div className="stack-sm">
-        {prompts.map((item, idx) => {
+        {activePrompts.map((item, idx) => {
           const canSwap = Boolean(activeTech.altPrompts[idx]?.length > 1);
           const showMic = idx === 0 && (isDream || activeTech.freeform) && speechAvailable;
           return (
             <div key={item.id} className="prompt-card">
               <div className="prompt-card__head">
-                <label className="prompt-card__label" htmlFor={`prompt-${idx}`}>
+                <label className="prompt-card__label" htmlFor={`prompt-${technique}-${idx}`}>
                   {item.question}
                 </label>
                 <div className="row" style={{ gap: 6, flexShrink: 0 }}>
@@ -614,7 +946,7 @@ export default function JournalComposer({
                 </div>
               </div>
               <textarea
-                id={`prompt-${idx}`}
+                id={`prompt-${technique}-${idx}`}
                 className={`field-textarea ${activeTech.freeform ? 'field-textarea--tall' : ''}`}
                 placeholder={
                   isDream
@@ -631,18 +963,51 @@ export default function JournalComposer({
         })}
       </div>
 
-      {!isDream && (
-        <div className="stack-sm">
-          <span className="micro-copy">Contexto opcional</span>
-          <div className="tag-wrap">
-            {CONTEXT_TAGS.map((tag) => (
+      <div className="stack-sm">
+        <span className="micro-copy">Contexto opcional</span>
+        <div className="tag-wrap">
+          {CONTEXT_TAGS.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              className={`tag-chip ${tags.includes(tag) ? 'tag-chip--active' : ''}`}
+              onClick={() => toggleTag(tag)}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filledTechs.length > 0 && (
+        <div className="draft-tray" aria-label="Modos preenchidos nesta página">
+          <div className="row-between" style={{ gap: 8 }}>
+            <span className="micro-copy" style={{ color: 'var(--emerald-300)', fontWeight: 600 }}>
+              {filledTechs.length === 1
+                ? 'Rascunho salvo automaticamente (1 modo)'
+                : `Tudo salvo junto nesta página (${filledTechs.length} modos)`}
+            </span>
+            {!editingEntry && (
               <button
-                key={tag}
                 type="button"
-                className={`tag-chip ${tags.includes(tag) ? 'tag-chip--active' : ''}`}
-                onClick={() => toggleTag(tag)}
+                className="text-link-btn"
+                style={{ fontSize: '0.72rem' }}
+                onClick={handleClearDraft}
               >
-                {tag}
+                Limpar
+              </button>
+            )}
+          </div>
+          <div className="tag-wrap" style={{ gap: 6 }}>
+            {filledTechs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`draft-chip ${technique === t.id ? 'draft-chip--active' : ''}`}
+                onClick={() => handleSelectTechnique(t.id)}
+              >
+                <Check size={11} aria-hidden="true" />
+                <span>{draftBadgeLabel(t.id)}</span>
               </button>
             ))}
           </div>
@@ -651,10 +1016,10 @@ export default function JournalComposer({
 
       <button type="submit" className={`btn btn--full ${isDream ? 'btn--calm' : 'btn--emerald'}`}>
         <Check size={18} />
-        <span>{editingEntry ? 'Salvar alterações' : 'Guardar página'}</span>
+        <span>{submitLabel}</span>
       </button>
       <p className="micro-copy" style={{ textAlign: 'center', marginTop: -4 }}>
-        Nenhuma resposta é obrigatória — o que você conseguir hoje já basta.
+        Nenhuma resposta é obrigatória — trocar de aba ou modo não apaga o que você escreveu.
       </p>
     </form>
   );

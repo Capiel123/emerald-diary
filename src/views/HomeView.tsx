@@ -8,7 +8,7 @@ import {
   getMoodById,
   getTechniqueById,
 } from '../data/prompts';
-import { formatDateLong, toLocalDateKey } from '../lib/storage';
+import { formatDateLong, normalizeEntrySections, toLocalDateKey } from '../lib/storage';
 
 interface HomeViewProps {
   entries: JournalEntry[];
@@ -152,19 +152,30 @@ export default function HomeView({
           </p>
         ) : (
           <div className="stack-sm" style={{ marginTop: 4 }}>
-            {todayEntries.length > 0 && (
-              <div className="row" style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                <span style={{ fontSize: '1.15rem' }}>
-                  {getMoodById(todayEntries[0].mood).emoji}
-                </span>
-                <span>
-                  <strong style={{ color: 'var(--emerald-300)' }}>
-                    {todayEntries.length} {todayEntries.length === 1 ? 'registro' : 'registros'}
-                  </strong>{' '}
-                  no diário · última técnica: {getTechniqueById(todayEntries[0].technique).shortName}
-                </span>
-              </div>
-            )}
+            {todayEntries.length > 0 && (() => {
+              const latestSections = normalizeEntrySections(todayEntries[0]);
+              const techLabels = Array.from(
+                new Set(latestSections.map((s) => getTechniqueById(s.technique).shortName))
+              ).join(' + ');
+              return (
+                <button
+                  type="button"
+                  className="row home-summary-btn"
+                  style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}
+                  onClick={onOpenJournal}
+                >
+                  <span style={{ fontSize: '1.15rem' }}>
+                    {getMoodById(todayEntries[0].mood).emoji}
+                  </span>
+                  <span>
+                    <strong style={{ color: 'var(--emerald-300)' }}>
+                      {todayEntries.length} {todayEntries.length === 1 ? 'registro' : 'registros'}
+                    </strong>{' '}
+                    no diário · {techLabels}
+                  </span>
+                </button>
+              );
+            })()}
             {todayMeditations.length > 0 && (
               <div className="row" style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                 <Wind size={16} color="#7dd3fc" />

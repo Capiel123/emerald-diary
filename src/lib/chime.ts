@@ -188,3 +188,17 @@ export function playUnlockSparkle(): void {
     scheduleTone(ctx, { frequency: 1056, duration: 1.8, gainPeak: 0.035, delay: 0.25, attack: 0.04 });
   });
 }
+
+/** Ultra-soft pure sine pulse for fast EV wave endpoints (top / bottom) */
+export function playEvWavePulse(end: 'top' | 'bottom'): void {
+  void ensureAudioReady().then((ctx) => {
+    if (!ctx) return;
+    scheduleTone(ctx, {
+      frequency: end === 'top' ? 528 : 396,
+      duration: 0.16,
+      gainPeak: 0.024,
+      attack: 0.02,
+      harmonicGain: 0.04,
+    });
+  });
+}

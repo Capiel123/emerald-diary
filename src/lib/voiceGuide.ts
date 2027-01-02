@@ -101,7 +101,7 @@ export const VOICE_SCRIPT: VoiceCueScript[] = [
     file: `ev-${idx}.mp3`,
     text: `${cue.area}. ${cue.instruction}`,
   })),
-  { id: 'ev-top', file: 'ev-top.mp3', text: 'Topo.' },
+  { id: 'ev-top', file: 'ev-top.mp3', text: 'Em cima.' },
   { id: 'ev-bottom', file: 'ev-bottom.mp3', text: 'Embaixo.' },
   { id: 'ev-feel', file: 'ev-feel.mp3', text: 'Sinta a energia passando pelo corpo.' },
   ...HYPNO_CUES.map((cue, idx) => ({
@@ -123,6 +123,7 @@ class VoiceGuide {
   private availableFiles = new Set<string>();
   private bufferCache = new Map<string, AudioBuffer>();
   private currentSource: AudioBufferSourceNode | null = null;
+  private currentChainNodes: AudioNode[] = [];
   private currentAudio: HTMLAudioElement | null = null;
   private speakingListener: SpeakingListener | null = null;
   private isPlaying = false;
@@ -172,7 +173,7 @@ class VoiceGuide {
         if (!this.isPlaying && this.queue.length === 0 && this.gapTimer === null) {
           this.speakingListener?.(false);
         }
-      }, 450);
+      }, 1200);
     }
   }
 
@@ -205,6 +206,99 @@ class VoiceGuide {
     );
   }
 
+  /**
+   * Trims leading/trailing hiss below -42 dB and applies a soft downward expander
+   * (< -40 dB attenuated up to -16 dB) to clean quiet pauses across all voice MP3s.
+   */
+  private cleanVoiceBuffer(ctx: AudioContext, decoded: AudioBuffer): AudioBuffer {
+    const sr = decoded.sampleRate;
+    const channels = decoded.numberOfChannels;
+    const length = decoded.length;
+    if (length < 16) return decoded;
+
+    // 1. Compute smoothed 20ms RMS envelope across channels
+    const win = Math.max(1, Math.floor(sr * 0.02));
+    const halfWin = Math.floor(win / 2);
+    const chData: Float32Array[] = [];
+    for (let c = 0; c < channels; c += 1) {
+      chData.push(decoded.getChannelData(c));
+    }
+
+    const prefixSq = new Float64Array(length + 1);
+    for (let i = 0; i < length; i += 1) {
+      let s = 0;
+      for (let c = 0; c < channels; c += 1) {
+        const v = chData[c][i];
+        s += v * v;
+      }
+      prefixSq[i + 1] = prefixSq[i] + s / channels;
+    }
+
+    const rmsAt = (i: number): number => {
+      const a = Math.max(0, i - halfWin);
+      const b = Math.min(length, i + halfWin);
+      const n = Math.max(1, b - a);
+      return Math.sqrt((prefixSq[b] - prefixSq[a]) / n);
+    };
+
+    // 2. Trim silence/hiss below -42 dB (0.008), keeping 20ms lead and 55ms tail
+    const trimThresh = 0.008;
+    let start = 0;
+    for (let i = 0; i < length; i += 8) {
+      if (rmsAt(i) >= trimThresh) {
+        start = Math.max(0, i - Math.floor(sr * 0.02));
+        break;
+      }
+    }
+    let end = length;
+    for (let i = length - 1; i > start; i -= 8) {
+      if (rmsAt(i) >= trimThresh) {
+        end = Math.min(length, i + Math.floor(sr * 0.055));
+        break;
+      }
+    }
+
+    const outLen = Math.max(1, end - start);
+    const outBuf = ctx.createBuffer(channels, outLen, sr);
+
+    // 3. Soft downward expander below -40 dB (0.01) down to -16 dB (0.158)
+    const expThresh = 0.01;
+    const minGain = Math.pow(10, -16 / 20); // ~0.1585
+    const attackCoeff = 1 - Math.exp(-1 / (sr * 0.015)); // 15ms
+    const releaseCoeff = 1 - Math.exp(-1 / (sr * 0.09)); // 90ms
+
+    const gainEnv = new Float32Array(outLen);
+    let g = 1.0;
+    for (let i = 0; i < outLen; i += 1) {
+      const level = rmsAt(start + i);
+      let target = 1.0;
+      if (level < expThresh) {
+        const ratio = Math.max(0, level / expThresh);
+        // Smooth quadratic curve from minGain up to 1.0
+        target = minGain + (1 - minGain) * (ratio * ratio);
+      }
+      const coeff = target > g ? attackCoeff : releaseCoeff;
+      g += coeff * (target - g);
+      gainEnv[i] = g;
+    }
+
+    const fadeIn = Math.min(outLen >> 1, Math.floor(sr * 0.018));
+    const fadeOut = Math.min(outLen >> 1, Math.floor(sr * 0.045));
+
+    for (let c = 0; c < channels; c += 1) {
+      const src = chData[c];
+      const dst = outBuf.getChannelData(c);
+      for (let i = 0; i < outLen; i += 1) {
+        let edge = 1.0;
+        if (i < fadeIn) edge = i / fadeIn;
+        else if (outLen - 1 - i < fadeOut) edge = (outLen - 1 - i) / fadeOut;
+        dst[i] = src[start + i] * gainEnv[i] * edge;
+      }
+    }
+
+    return outBuf;
+  }
+
   private async loadBuffer(ctx: AudioContext, file: string): Promise<AudioBuffer | null> {
     const cached = this.bufferCache.get(file);
     if (cached) return cached;
@@ -213,8 +307,9 @@ class VoiceGuide {
       if (!res.ok) return null;
       const arr = await res.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arr);
-      this.bufferCache.set(file, decoded);
-      return decoded;
+      const cleaned = this.cleanVoiceBuffer(ctx, decoded);
+      this.bufferCache.set(file, cleaned);
+      return cleaned;
     } catch {
       return null;
     }
@@ -233,6 +328,16 @@ class VoiceGuide {
         // Ignore already-stopped source
       }
       this.currentSource = null;
+    }
+    if (this.currentChainNodes.length > 0) {
+      for (const node of this.currentChainNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore
+        }
+      }
+      this.currentChainNodes = [];
     }
     if (this.currentAudio) {
       this.currentAudio.onended = null;
@@ -342,19 +447,53 @@ class VoiceGuide {
         if (buffer) {
           try {
             const source = ctx.createBufferSource();
+            const highpass = ctx.createBiquadFilter();
+            highpass.type = 'highpass';
+            highpass.frequency.value = 85;
+            highpass.Q.value = 0.7;
+
+            const highshelf = ctx.createBiquadFilter();
+            highshelf.type = 'highshelf';
+            highshelf.frequency.value = 5500;
+            highshelf.gain.value = -3;
+
+            const lowpass = ctx.createBiquadFilter();
+            lowpass.type = 'lowpass';
+            lowpass.frequency.value = 9000;
+            lowpass.Q.value = 0.7;
+
             const gain = ctx.createGain();
             source.buffer = buffer;
 
-            const startAt = ctx.currentTime + 0.1;
+            const startAt = ctx.currentTime + 0.08;
+            const endAt = startAt + buffer.duration;
             const targetVol = Math.min(1, Math.max(0, options.volume));
-            gain.gain.setValueAtTime(0.001, startAt);
-            gain.gain.linearRampToValueAtTime(targetVol, startAt + 0.04);
+            gain.gain.setValueAtTime(0.0001, startAt);
+            gain.gain.linearRampToValueAtTime(targetVol, startAt + 0.025);
+            const fadeOutStart = Math.max(startAt + 0.03, endAt - 0.035);
+            gain.gain.setValueAtTime(targetVol, fadeOutStart);
+            gain.gain.linearRampToValueAtTime(0.0001, endAt);
 
-            source.connect(gain);
+            source.connect(highpass);
+            highpass.connect(highshelf);
+            highshelf.connect(lowpass);
+            lowpass.connect(gain);
             gain.connect(ctx.destination);
+
+            const chainNodes: AudioNode[] = [highpass, highshelf, lowpass, gain];
+            this.currentChainNodes = chainNodes;
+
             source.onended = () => {
               if (this.currentSource === source) {
                 this.currentSource = null;
+                this.currentChainNodes = [];
+                for (const node of chainNodes) {
+                  try {
+                    node.disconnect();
+                  } catch {
+                    // Ignore
+                  }
+                }
                 this.flushNext(token);
               }
             };
@@ -364,6 +503,7 @@ class VoiceGuide {
             return;
           } catch {
             this.currentSource = null;
+            this.currentChainNodes = [];
           }
         }
       }

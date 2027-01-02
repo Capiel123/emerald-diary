@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Edit3, Trash2, BookOpenText, Moon, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpenText, Download, Search, X } from 'lucide-react';
 import type { JournalEntry, JournalTemplateGroup, MoodId } from '../types';
 import {
   JOURNAL_TEMPLATE_GROUPS,
@@ -7,37 +7,104 @@ import {
   getActiveYearEndWindow,
   getMoodById,
   getTechniqueById,
+  getTemplateGroupById,
 } from '../data/prompts';
-import { formatDateShort, formatTime } from '../lib/storage';
+import {
+  formatDateLong,
+  formatDateShort,
+  normalizeEntrySections,
+} from '../lib/storage';
 import JournalComposer from '../components/JournalComposer';
+import JournalEntryCard from '../components/JournalEntryCard';
 
 interface JournalViewProps {
   entries: JournalEntry[];
   initialMood: MoodId | null;
   targetDate?: string | null;
+  externalEditingEntry?: JournalEntry | null;
   chimeEnabled?: boolean;
   onConsumeInitialMood: () => void;
   onConsumeTargetDate?: () => void;
+  onConsumeExternalEdit?: () => void;
+  onExportJson?: () => void;
   onSaveEntry: (entry: JournalEntry) => void;
   onDeleteEntry: (id: string) => void;
+}
+
+function entryMatchesQuery(entry: JournalEntry, normalizedQuery: string): boolean {
+  if (!normalizedQuery) return true;
+  const mood = getMoodById(entry.mood);
+  const sections = normalizeEntrySections(entry);
+  const haystack: string[] = [mood.label, ...(entry.tags ?? [])];
+
+  for (const sec of sections) {
+    const tech = getTechniqueById(sec.technique);
+    const group = getTemplateGroupById(tech.group);
+    haystack.push(tech.name, tech.shortName, group.name);
+    for (const p of sec.prompts) {
+      haystack.push(p.question, p.answer);
+    }
+    if (sec.dbtCard) {
+      haystack.push('dbt', 'diary card', ...sec.dbtCard.skills);
+    }
+    if (sec.dream) {
+      haystack.push(
+        'sonho',
+        sec.dream.mode,
+        sec.dream.title,
+        sec.dream.atmosphere,
+        sec.dream.symbols,
+        ...sec.dream.states
+      );
+    }
+  }
+
+  return haystack.some((text) => text.toLowerCase().includes(normalizedQuery));
+}
+
+function dayHeaderTitle(dateKey: string): string {
+  const short = formatDateShort(dateKey);
+  const long = formatDateLong(dateKey);
+  if (short === 'Hoje' || short === 'Ontem') {
+    return `${short} · ${long}`;
+  }
+  return long;
 }
 
 export default function JournalView({
   entries,
   initialMood,
   targetDate,
+  externalEditingEntry,
   chimeEnabled = true,
   onConsumeInitialMood,
   onConsumeTargetDate,
+  onConsumeExternalEdit,
+  onExportJson,
   onSaveEntry,
   onDeleteEntry,
 }: JournalViewProps) {
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(
+    () => new Set(entries.slice(0, 3).map((e) => e.id))
+  );
   const [filterGroup, setFilterGroup] = useState<JournalTemplateGroup | 'all'>('all');
   const [filterMood, setFilterMood] = useState<MoodId | 'all'>('all');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [composerGroup, setComposerGroup] = useState<JournalTemplateGroup | null>(null);
+
+  useEffect(() => {
+    if (externalEditingEntry) {
+      setEditingEntry(externalEditingEntry);
+      setExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(externalEditingEntry.id);
+        return next;
+      });
+      onConsumeExternalEdit?.();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [externalEditingEntry, onConsumeExternalEdit]);
 
   const yearEndYear = useMemo(() => getActiveYearEndWindow(), []);
   const dismissKey = yearEndYear ? `emerald-diary:dismiss-yearend:${yearEndYear}` : null;
@@ -52,7 +119,12 @@ export default function JournalView({
   const hasYearEndEntry = useMemo(
     () =>
       yearEndYear !== null &&
-      entries.some((e) => e.technique === 'retrospectiva-ano' && e.yearEndYear === yearEndYear),
+      entries.some(
+        (e) =>
+          (e.technique === 'retrospectiva-ano' ||
+            normalizeEntrySections(e).some((s) => s.technique === 'retrospectiva-ano')) &&
+          e.yearEndYear === yearEndYear
+      ),
     [entries, yearEndYear]
   );
 
@@ -67,21 +139,75 @@ export default function JournalView({
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const filteredEntries = useMemo(() => {
-    return entries.filter((entry) => {
-      const entryGroup = getTechniqueById(entry.technique).group;
-      const matchGroup = filterGroup === 'all' || entryGroup === filterGroup;
-      const matchMood = filterMood === 'all' || entry.mood === filterMood;
-      return matchGroup && matchMood;
+    return entries
+      .filter((entry) => {
+        const sections = normalizeEntrySections(entry);
+        const matchGroup =
+          filterGroup === 'all' ||
+          sections.some((sec) => getTechniqueById(sec.technique).group === filterGroup);
+        const matchMood = filterMood === 'all' || entry.mood === filterMood;
+        const matchQuery = entryMatchesQuery(entry, normalizedQuery);
+        return matchGroup && matchMood && matchQuery;
+      })
+      .sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [entries, filterGroup, filterMood, normalizedQuery]);
+
+  const groupedByDay = useMemo(() => {
+    const groups: Array<{ date: string; items: JournalEntry[] }> = [];
+    const map = new Map<string, JournalEntry[]>();
+    for (const entry of filteredEntries) {
+      let list = map.get(entry.date);
+      if (!list) {
+        list = [];
+        map.set(entry.date, list);
+        groups.push({ date: entry.date, items: list });
+      }
+      list.push(entry);
+    }
+    return groups;
+  }, [filteredEntries]);
+
+  const allExpanded =
+    filteredEntries.length > 0 && filteredEntries.every((e) => expandedIds.has(e.id));
+
+  const toggleExpandAll = () => {
+    if (allExpanded) {
+      setExpandedIds(new Set());
+    } else {
+      setExpandedIds(new Set(filteredEntries.map((e) => e.id)));
+    }
+  };
+
+  const toggleExpandOne = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
-  }, [entries, filterGroup, filterMood]);
+  };
 
   const handleSave = (entry: JournalEntry) => {
     onSaveEntry(entry);
     setEditingEntry(null);
     if (initialMood) onConsumeInitialMood();
     if (targetDate) onConsumeTargetDate?.();
-    setExpandedId(entry.id);
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      next.add(entry.id);
+      return next;
+    });
+  };
+
+  const handleEditEntry = (entry: JournalEntry) => {
+    setEditingEntry(entry);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -90,7 +216,7 @@ export default function JournalView({
         <p className="eyebrow">Diário guiado</p>
         <h1 className="display-title">Suas páginas.</h1>
         <p className="muted-copy" style={{ marginTop: 4 }}>
-          Escolha um template curto ou escreva livremente, sem pressão.
+          Combine quantos modos quiser na mesma página — tudo fica guardado junto e completo.
         </p>
       </section>
 
@@ -143,15 +269,67 @@ export default function JournalView({
       />
 
       <section className="stack-md" style={{ marginTop: 6 }}>
-        <div className="row-between">
-          <h2 className="section-title">Memórias recentes</h2>
-          <span className="micro-copy">
-            {filteredEntries.length} {filteredEntries.length === 1 ? 'nota' : 'notas'}
-          </span>
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <h2 className="section-title">Memórias</h2>
+            <span className="micro-copy">
+              {filteredEntries.length} {filteredEntries.length === 1 ? 'página' : 'páginas'}
+              {groupedByDay.length > 0
+                ? ` em ${groupedByDay.length} ${groupedByDay.length === 1 ? 'dia' : 'dias'}`
+                : ''}
+            </span>
+          </div>
+
+          {entries.length > 0 && (
+            <div className="row" style={{ gap: 6 }}>
+              {filteredEntries.length > 0 && (
+                <button
+                  type="button"
+                  className="swap-btn"
+                  onClick={toggleExpandAll}
+                >
+                  <span>{allExpanded ? 'Recolher' : 'Expandir tudo'}</span>
+                </button>
+              )}
+              {onExportJson && (
+                <button
+                  type="button"
+                  className="swap-btn"
+                  onClick={onExportJson}
+                  title="Exportar JSON completo para backup e análise por IA"
+                >
+                  <Download size={12} />
+                  <span>Exportar JSON</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {entries.length > 0 && (
           <div className="stack-sm">
+            <div className="journal-search">
+              <Search size={15} className="journal-search__icon" aria-hidden="true" />
+              <input
+                type="search"
+                className="journal-search__input"
+                placeholder="Buscar em perguntas, respostas, tags ou sonhos..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Buscar registros do diário"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="journal-search__clear"
+                  aria-label="Limpar busca"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
             <div className="pill-row" aria-label="Filtrar por template">
               <button
                 type="button"
@@ -201,214 +379,34 @@ export default function JournalView({
             <p className="muted-copy" style={{ fontSize: '0.9rem' }}>
               {entries.length === 0
                 ? 'Seu caderno esmeralda está pronto para a primeira página.'
-                : 'Nenhuma página com esse filtro ainda.'}
+                : 'Nenhuma página com esse filtro ou busca.'}
             </p>
           </div>
         ) : (
-          <div className="stack-sm">
-            {filteredEntries.map((entry) => {
-              const mood = getMoodById(entry.mood);
-              const tech = getTechniqueById(entry.technique);
-              const isExpanded = expandedId === entry.id;
-              const isDream = entry.technique === 'sonhos';
-              const isYearEnd = entry.technique === 'retrospectiva-ano';
-              const previewText = entry.dream?.title || entry.prompts[0]?.answer;
-
-              return (
-                <article
-                  key={entry.id}
-                  className={`entry-card ${isYearEnd ? 'entry-card--yearend' : ''}`}
-                  style={isDream ? { borderColor: 'rgba(125, 211, 252, 0.24)' } : undefined}
-                >
-                  <button
-                    type="button"
-                    className="entry-card__head"
-                    onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                  >
-                    <div className="entry-card__meta">
-                      <div className="entry-mood-badge" aria-hidden="true">
-                        {isYearEnd ? (
-                          <Sparkles size={18} color="#fde68a" />
-                        ) : isDream ? (
-                          <Moon size={18} color="#93c5fd" />
-                        ) : (
-                          mood.emoji
-                        )}
-                      </div>
-                      <div>
-                        <div className="row wrap" style={{ gap: 6 }}>
-                          <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                            {isYearEnd
-                              ? `Retrospectiva ${entry.yearEndYear ?? ''}`.trim()
-                              : isDream && entry.dream?.title
-                                ? entry.dream.title
-                                : mood.label}
-                          </span>
-                          <span
-                            className={`entry-badge ${
-                              isYearEnd
-                                ? 'entry-badge--yearend'
-                                : isDream
-                                  ? 'entry-badge--calm'
-                                  : ''
-                            }`}
-                          >
-                            {isYearEnd && entry.yearEndYear ? `✦ ${entry.yearEndYear}` : tech.shortName}
-                          </span>
-                          {entry.retroactive && (
-                            <span className="entry-badge entry-badge--retro">retroativo</span>
-                          )}
-                        </div>
-                        <div className="micro-copy" style={{ marginTop: 2 }}>
-                          {formatDateShort(entry.date)} · {formatTime(entry.createdAt)}
-                          {entry.retroactive && entry.loggedAt
-                            ? ` · escrito em ${new Date(entry.loggedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}`
-                            : ''}
-                        </div>
-                      </div>
-                    </div>
-                    {isExpanded ? (
-                      <ChevronUp size={18} color="#6f9587" />
-                    ) : (
-                      <ChevronDown size={18} color="#6f9587" />
-                    )}
-                  </button>
-
-                  {!isExpanded && previewText && (
-                    <p
-                      className="muted-copy"
-                      style={{
-                        fontSize: '0.86rem',
-                        overflow: 'hidden',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                      }}
-                    >
-                      {previewText}
-                    </p>
-                  )}
-
-                  {isExpanded && (
-                    <div className="stack-sm" style={{ paddingTop: 6 }}>
-                      {entry.dbtCard && (
-                        <div className="prompt-card">
-                          <div className="row wrap" style={{ gap: 12, fontSize: '0.84rem' }}>
-                            <span>Humor: <strong>{entry.dbtCard.mood}/5</strong></span>
-                            <span>Estresse: <strong>{entry.dbtCard.stress}/5</strong></span>
-                            <span>Sono: <strong>{entry.dbtCard.sleep}/5</strong></span>
-                          </div>
-                          {entry.dbtCard.skills.length > 0 && (
-                            <div className="tag-wrap">
-                              {entry.dbtCard.skills.map((skill) => (
-                                <span key={skill} className="tag-chip tag-chip--active">
-                                  {skill}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {entry.dream && (
-                        <div className="prompt-card">
-                          <span className="micro-copy" style={{ color: 'var(--calm-300)' }}>
-                            {entry.dream.mode === 'hipnagogico'
-                              ? 'Hipnagógico · Técnica de Dalí'
-                              : 'Registro ao acordar'}
-                          </span>
-                          {entry.dream.atmosphere && (
-                            <p style={{ margin: 0, fontSize: '0.86rem' }}>
-                              <strong>Atmosfera:</strong> {entry.dream.atmosphere}
-                            </p>
-                          )}
-                          {entry.dream.symbols && (
-                            <p style={{ margin: 0, fontSize: '0.86rem' }}>
-                              <strong>Símbolos:</strong> {entry.dream.symbols}
-                            </p>
-                          )}
-                          {entry.dream.states.length > 0 && (
-                            <div className="tag-wrap">
-                              {entry.dream.states.map((st) => (
-                                <span key={st} className="tag-chip tag-chip--active">
-                                  {st}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {entry.prompts.map((item) => (
-                        <div key={item.id} className="prompt-card">
-                          <span className="micro-copy" style={{ color: 'var(--aqua-300)' }}>
-                            {item.question}
-                          </span>
-                          <p style={{ margin: 0, fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
-                            {item.answer}
-                          </p>
-                        </div>
-                      ))}
-
-                      {entry.tags.length > 0 && (
-                        <div className="tag-wrap">
-                          {entry.tags.map((tag) => (
-                            <span key={tag} className="tag-chip tag-chip--active">
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="row" style={{ paddingTop: 4 }}>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--sm"
-                          onClick={() => {
-                            setEditingEntry(entry);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                        >
-                          <Edit3 size={14} />
-                          <span>Editar</span>
-                        </button>
-
-                        {confirmDeleteId === entry.id ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn--danger-soft btn--sm"
-                              onClick={() => {
-                                onDeleteEntry(entry.id);
-                                setConfirmDeleteId(null);
-                              }}
-                            >
-                              Confirmar
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--ghost btn--sm"
-                              onClick={() => setConfirmDeleteId(null)}
-                            >
-                              Cancelar
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn--danger-soft btn--sm"
-                            onClick={() => setConfirmDeleteId(entry.id)}
-                          >
-                            <Trash2 size={14} />
-                            <span>Apagar</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+          <div className="stack-md">
+            {groupedByDay.map((dayGroup) => (
+              <div key={dayGroup.date} className="day-group">
+                <div className="day-group__header">
+                  <h3 className="day-group__title">{dayHeaderTitle(dayGroup.date)}</h3>
+                  <span className="micro-copy">
+                    {dayGroup.items.length}{' '}
+                    {dayGroup.items.length === 1 ? 'registro' : 'registros'}
+                  </span>
+                </div>
+                <div className="stack-sm">
+                  {dayGroup.items.map((entry) => (
+                    <JournalEntryCard
+                      key={entry.id}
+                      entry={entry}
+                      expanded={expandedIds.has(entry.id)}
+                      onToggleExpand={() => toggleExpandOne(entry.id)}
+                      onEdit={handleEditEntry}
+                      onDelete={onDeleteEntry}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>

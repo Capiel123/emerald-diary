@@ -46,6 +46,7 @@ export default function App() {
   const [tab, setTab] = useState<TabId>('home');
   const [pendingMood, setPendingMood] = useState<MoodId | null>(null);
   const [pendingJournalDate, setPendingJournalDate] = useState<string | null>(null);
+  const [pendingEditEntry, setPendingEditEntry] = useState<JournalEntry | null>(null);
   const [pendingMeditationMode, setPendingMeditationMode] = useState<MeditationModeId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -153,10 +154,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `emerald-diary-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `emerald-diary-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Backup baixado.');
+    showToast('JSON completo exportado (backup e análise por IA).');
   };
 
   const handleImportFile = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -297,9 +298,12 @@ export default function App() {
             entries={data.entries}
             initialMood={pendingMood}
             targetDate={pendingJournalDate}
+            externalEditingEntry={pendingEditEntry}
             chimeEnabled={data.settings.chimeEnabled}
             onConsumeInitialMood={() => setPendingMood(null)}
             onConsumeTargetDate={() => setPendingJournalDate(null)}
+            onConsumeExternalEdit={() => setPendingEditEntry(null)}
+            onExportJson={handleExport}
             onSaveEntry={handleSaveEntry}
             onDeleteEntry={handleDeleteEntry}
           />
@@ -335,6 +339,11 @@ export default function App() {
               setPendingJournalDate(dateKey);
               setTab('journal');
             }}
+            onEditEntry={(entry) => {
+              setPendingEditEntry(entry);
+              setTab('journal');
+            }}
+            onDeleteEntry={handleDeleteEntry}
           />
         )}
       </main>
@@ -622,7 +631,7 @@ export default function App() {
               <div className="row">
                 <button type="button" className="btn btn--ghost btn--full" onClick={handleExport}>
                   <Download size={16} />
-                  <span>Exportar</span>
+                  <span>Exportar JSON</span>
                 </button>
                 <label
                   className="btn btn--ghost btn--full"

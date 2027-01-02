@@ -60,6 +60,7 @@ import {
 import { createId, toLocalDateKey } from '../lib/storage';
 import {
   ensureAudioReady,
+  playEvWavePulse,
   playFinishChime,
   playIntervalChime,
   playMalaTick,
@@ -149,8 +150,22 @@ export default function MeditateView({
   const [malaTarget, setMalaTarget] = useState<number>(27);
   const [malaCount, setMalaCount] = useState<number>(0);
   const [evPosition, setEvPosition] = useState<number>(0.15);
+  const [evPhaseLabel, setEvPhaseLabel] = useState<string>('Onda EV');
+  const evPosRef = useRef<number>(0.15);
+  const evProgressRef = useRef<number>(0);
   const evDirectionRef = useRef<1 | -1>(1);
   const evTurnCountRef = useRef<number>(0);
+  const evLastSpokenEndRef = useRef<'top' | 'bottom' | null>(null);
+  const evLastVoiceAtRef = useRef<number>(0);
+  const evPhaseRef = useRef<1 | 2 | 3>(1);
+  const evFeelPlayedPhase2Ref = useRef<boolean>(false);
+  const evSettingsRef = useRef({
+    voiceEnabled: settings.voiceEnabled,
+    chimeEnabled: settings.chimeEnabled,
+    hapticsEnabled: settings.hapticsEnabled ?? true,
+    voiceVolume: settings.voiceVolume,
+    minutes,
+  });
   const [tratakaFullscreen, setTratakaFullscreen] = useState(false);
   const [tratakaHudVisible, setTratakaHudVisible] = useState(true);
   const lastIntervalMarkRef = useRef<number>(0);
@@ -289,38 +304,135 @@ export default function MeditateView({
     return () => window.clearInterval(id);
   }, [status, isWimHof, isMantra, settings.chimeEnabled, settings.hapticsEnabled, settings.voiceEnabled, settings.voiceVolume]);
 
-  // EV / MBE vertical wave animation + accelerating haptic pulse + interactive voice for eyes-closed practice
+  // Keep EV refs synced without restarting the wave interval
+  evProgressRef.current = progress;
+  evSettingsRef.current = {
+    voiceEnabled: settings.voiceEnabled,
+    chimeEnabled: settings.chimeEnabled,
+    hapticsEnabled: settings.hapticsEnabled ?? true,
+    voiceVolume: settings.voiceVolume,
+    minutes,
+  };
+
+  // EV / MBE vertical wave — 3 phases (guided voice alternation, accelerating pulse, gentle settling)
   useEffect(() => {
     if (status !== 'running' || !isEv) return;
+    let lastTickMs = performance.now();
+
     const id = window.setInterval(() => {
-      const accelFactor = 1 + Math.min(2.6, progress * 2.8);
-      const step = 0.025 * accelFactor;
-      setEvPosition((prev) => {
-        let next = prev + evDirectionRef.current * step;
-        if (next >= 1) {
-          next = 1;
-          evDirectionRef.current = -1;
-          evTurnCountRef.current += 1;
-          triggerHaptic(HAPTIC_PATTERNS.evFast, settings.hapticsEnabled ?? true);
-          if (settings.voiceEnabled && !voiceGuide.isBusy()) {
-            const turn = evTurnCountRef.current;
-            const cueId = turn % 6 === 0 && progress < 0.72 ? 'ev-feel' : 'ev-top';
-            void voiceGuide.speakCue(cueId, { volume: settings.voiceVolume });
-          }
-        } else if (next <= 0) {
-          next = 0;
-          evDirectionRef.current = 1;
-          evTurnCountRef.current += 1;
-          triggerHaptic(HAPTIC_PATTERNS.evFast, settings.hapticsEnabled ?? true);
-          if (settings.voiceEnabled && !voiceGuide.isBusy()) {
-            void voiceGuide.speakCue('ev-bottom', { volume: settings.voiceVolume });
+      const nowPerf = performance.now();
+      const dtSec = Math.min(0.25, Math.max(0.01, (nowPerf - lastTickMs) / 1000));
+      lastTickMs = nowPerf;
+
+      const p = Math.min(1, Math.max(0, evProgressRef.current));
+      const cfg = evSettingsRef.current;
+
+      let halfCycleSec: number;
+      if (p < 0.62) {
+        if (evPhaseRef.current !== 1) {
+          evPhaseRef.current = 1;
+          setEvPhaseLabel('Ritmo guiado');
+        }
+        const t = p / 0.62;
+        halfCycleSec = 3.0 - t * (3.0 - 1.55);
+      } else if (p < 0.86) {
+        if (evPhaseRef.current !== 2) {
+          evPhaseRef.current = 2;
+          setEvPhaseLabel('Acelerando');
+          if (cfg.voiceEnabled) {
+            void voiceGuide.speakCue('ev-3', {
+              volume: cfg.voiceVolume,
+              queue: true,
+              gapBeforeMs: 400,
+            });
+            evLastVoiceAtRef.current = Date.now();
           }
         }
-        return next;
-      });
-    }, 90);
+        const t = (p - 0.62) / 0.24;
+        halfCycleSec = 1.55 - t * (1.55 - 0.65);
+
+        if (
+          p >= 0.74 &&
+          cfg.minutes >= 5 &&
+          !evFeelPlayedPhase2Ref.current &&
+          cfg.voiceEnabled &&
+          !voiceGuide.isBusy()
+        ) {
+          evFeelPlayedPhase2Ref.current = true;
+          evLastVoiceAtRef.current = Date.now();
+          void voiceGuide.speakCue('ev-feel', { volume: cfg.voiceVolume });
+        }
+      } else {
+        if (evPhaseRef.current !== 3) {
+          evPhaseRef.current = 3;
+          setEvPhaseLabel('Acomodando');
+          if (cfg.voiceEnabled) {
+            void voiceGuide.speakCue('ev-4', {
+              volume: cfg.voiceVolume,
+              queue: true,
+              gapBeforeMs: 400,
+            });
+            evLastVoiceAtRef.current = Date.now();
+          }
+        }
+        const t = Math.min(1, (p - 0.86) / 0.14);
+        halfCycleSec = 0.65 + t * (2.2 - 0.65);
+      }
+
+      const step = dtSec / halfCycleSec;
+      let next = evPosRef.current + evDirectionRef.current * step;
+      let hitEnd: 'top' | 'bottom' | null = null;
+
+      if (next >= 1) {
+        next = 1;
+        evDirectionRef.current = -1;
+        hitEnd = 'top';
+      } else if (next <= 0) {
+        next = 0;
+        evDirectionRef.current = 1;
+        hitEnd = 'bottom';
+      }
+
+      evPosRef.current = next;
+      setEvPosition(next);
+
+      if (hitEnd) {
+        evTurnCountRef.current += 1;
+        const turn = evTurnCountRef.current;
+        const nowMs = Date.now();
+
+        if (evPhaseRef.current === 1) {
+          triggerHaptic(HAPTIC_PATTERNS.evFast, cfg.hapticsEnabled);
+          const canSpeak =
+            cfg.voiceEnabled &&
+            evLastSpokenEndRef.current !== hitEnd &&
+            !voiceGuide.isBusy() &&
+            nowMs - evLastVoiceAtRef.current >= 950;
+
+          if (canSpeak) {
+            const cueId =
+              hitEnd === 'top' && turn % 8 === 0 && p > 0.25 && p < 0.55
+                ? 'ev-feel'
+                : hitEnd === 'top'
+                  ? 'ev-top'
+                  : 'ev-bottom';
+            evLastSpokenEndRef.current = hitEnd;
+            evLastVoiceAtRef.current = nowMs;
+            void voiceGuide.speakCue(cueId, { volume: cfg.voiceVolume });
+          } else if (cfg.chimeEnabled) {
+            playEvWavePulse(hitEnd);
+          }
+        } else {
+          triggerHaptic(HAPTIC_PATTERNS.evFast, cfg.hapticsEnabled);
+          if (cfg.chimeEnabled) {
+            playEvWavePulse(hitEnd);
+          }
+        }
+      }
+    }, 50);
+
     return () => window.clearInterval(id);
-  }, [status, isEv, progress, settings.hapticsEnabled, settings.voiceEnabled, settings.voiceVolume]);
+  }, [status, isEv]);
 
   // Vipassana / Open Observation interval bell (3 or 5 min)
   useEffect(() => {
@@ -535,6 +647,17 @@ export default function MeditateView({
       lastIntervalMarkRef.current = 0;
       setBreathClock(0);
       setMalaCount(0);
+      if (isEv) {
+        evPosRef.current = 0.15;
+        evDirectionRef.current = 1;
+        evTurnCountRef.current = 0;
+        evLastSpokenEndRef.current = null;
+        evLastVoiceAtRef.current = Date.now();
+        evPhaseRef.current = 1;
+        evFeelPlayedPhase2Ref.current = false;
+        setEvPosition(0.15);
+        setEvPhaseLabel('Ritmo guiado');
+      }
       if (settings.chimeEnabled) playStartChime();
       triggerHaptic(HAPTIC_PATTERNS.softTap, settings.hapticsEnabled ?? true);
       if (settings.soundscapeEnabled && settings.soundscapePreset !== 'silencio') {
@@ -573,8 +696,16 @@ export default function MeditateView({
               rate: 0.9,
             });
           } else if (isEv) {
+            evPosRef.current = 0.15;
+            evDirectionRef.current = 1;
             evTurnCountRef.current = 0;
-            await voiceGuide.preloadCues(['ev-0', 'ev-top', 'ev-bottom', 'ev-feel']);
+            evLastSpokenEndRef.current = null;
+            evLastVoiceAtRef.current = Date.now();
+            evPhaseRef.current = 1;
+            evFeelPlayedPhase2Ref.current = false;
+            setEvPosition(0.15);
+            setEvPhaseLabel('Ritmo guiado');
+            await voiceGuide.preloadCues(['ev-0', 'ev-top', 'ev-bottom', 'ev-feel', 'ev-3', 'ev-4']);
             void voiceGuide.speakSequence(['ev-0'], {
               volume: settings.voiceVolume,
               initialDelayMs: 700,
@@ -671,6 +802,15 @@ export default function MeditateView({
     setWimStartedAt(null);
     lastCueIdxRef.current = 0;
     lastBreathPhaseRef.current = -1;
+    evPosRef.current = 0.15;
+    evDirectionRef.current = 1;
+    evTurnCountRef.current = 0;
+    evLastSpokenEndRef.current = null;
+    evLastVoiceAtRef.current = 0;
+    evPhaseRef.current = 1;
+    evFeelPlayedPhase2Ref.current = false;
+    setEvPosition(0.15);
+    setEvPhaseLabel('Onda EV');
     void releaseWakeLock();
   };
 
@@ -1006,7 +1146,7 @@ export default function MeditateView({
                 {formatTimer(secondsLeft)}
               </span>
               <span className="phase-label">
-                {status === 'running' ? 'Acelerando' : 'Onda EV'}
+                {status === 'running' ? evPhaseLabel : status === 'paused' ? 'Em pausa' : 'Onda EV'}
               </span>
             </div>
           </div>

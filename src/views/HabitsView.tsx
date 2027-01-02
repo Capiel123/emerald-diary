@@ -2,21 +2,24 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Trash2, Wind, BookOpen } from 'lucide-react';
 import type { JournalEntry, MeditationSession } from '../types';
 import {
+  getBreathPatternById,
   getMeditationModeById,
   getMoodById,
-  getTechniqueById,
 } from '../data/prompts';
 import {
   formatDateShort,
   formatTime,
   toLocalDateKey,
 } from '../lib/storage';
+import JournalEntryCard from '../components/JournalEntryCard';
 
 interface HabitsViewProps {
   entries: JournalEntry[];
   meditations: MeditationSession[];
   onDeleteMeditation: (id: string) => void;
   onWriteForDate?: (dateKey: string) => void;
+  onEditEntry?: (entry: JournalEntry) => void;
+  onDeleteEntry?: (id: string) => void;
 }
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -26,6 +29,8 @@ export default function HabitsView({
   meditations,
   onDeleteMeditation,
   onWriteForDate,
+  onEditEntry,
+  onDeleteEntry,
 }: HabitsViewProps) {
   const todayKey = toLocalDateKey();
   const [cursor, setCursor] = useState(() => {
@@ -33,6 +38,16 @@ export default function HabitsView({
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [selectedDay, setSelectedDay] = useState<string>(todayKey);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+
+  const toggleEntryExpanded = (id: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const monthLabel = useMemo(() => {
     return new Intl.DateTimeFormat('pt-BR', {
@@ -277,41 +292,45 @@ export default function HabitsView({
           </p>
         ) : (
           <div className="stack-sm">
-            {selectedEntries.map((entry) => {
-              const mood = getMoodById(entry.mood);
-              const tech = getTechniqueById(entry.technique);
-              return (
-                <div key={entry.id} className="prompt-card">
-                  <div className="row-between">
-                    <div className="row wrap" style={{ gap: 6 }}>
-                      <BookOpen size={15} color="#6ee7b7" />
-                      <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>
-                        {mood.emoji} {mood.label}
-                      </span>
-                      <span className={`entry-badge ${entry.technique === 'retrospectiva-ano' ? 'entry-badge--yearend' : ''}`}>
-                        {entry.yearEndYear ? `✦ ${entry.yearEndYear}` : tech.shortName}
-                      </span>
-                      {entry.retroactive && (
-                        <span className="entry-badge entry-badge--retro">retroativo</span>
-                      )}
-                    </div>
-                    <span className="micro-copy">{formatTime(entry.createdAt)}</span>
-                  </div>
-                  {entry.prompts[0]?.answer && (
-                    <p className="muted-copy" style={{ fontSize: '0.86rem' }}>
-                      {entry.prompts[0].answer}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+            {selectedEntries.map((entry) => (
+              <JournalEntryCard
+                key={entry.id}
+                entry={entry}
+                expanded={!collapsedIds.has(entry.id)}
+                onToggleExpand={() => toggleEntryExpanded(entry.id)}
+                onEdit={onEditEntry}
+                onDelete={onDeleteEntry}
+                compactHeader
+              />
+            ))}
 
             {selectedMeditations.map((s) => {
               const modeDef = getMeditationModeById(s.mode);
+              const detailBits: string[] = [];
+              if (s.breathPattern) {
+                detailBits.push(`Ritmo: ${getBreathPatternById(s.breathPattern).name}`);
+              }
+              if (s.mantraText) {
+                const countInfo =
+                  typeof s.mantraCount === 'number' && typeof s.mantraTarget === 'number'
+                    ? ` (${s.mantraCount}/${s.mantraTarget})`
+                    : '';
+                detailBits.push(`Mantra: “${s.mantraText}”${countInfo}`);
+              }
+              if (s.intervalMinutes) {
+                detailBits.push(`Sino a cada ${s.intervalMinutes} min`);
+              }
+              if (s.feelingAfter) {
+                const afterMood = getMoodById(s.feelingAfter);
+                detailBits.push(`Depois: ${afterMood.emoji} ${afterMood.label}`);
+              }
+              if (s.note) {
+                detailBits.push(s.note);
+              }
               return (
                 <div key={s.id} className="prompt-card">
                   <div className="row-between">
-                    <div className="row">
+                    <div className="row wrap" style={{ gap: 6 }}>
                       <Wind size={15} color="#7dd3fc" />
                       <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>
                         {modeDef.name}
@@ -330,13 +349,9 @@ export default function HabitsView({
                       <Trash2 size={13} />
                     </button>
                   </div>
-                  {(s.feelingAfter || s.note) && (
-                    <p className="micro-copy">
-                      {s.feelingAfter
-                        ? `Depois: ${getMoodById(s.feelingAfter).emoji} ${getMoodById(s.feelingAfter).label}`
-                        : ''}
-                      {s.feelingAfter && s.note ? ' · ' : ''}
-                      {s.note ?? ''}
+                  {detailBits.length > 0 && (
+                    <p className="micro-copy" style={{ lineHeight: 1.45 }}>
+                      {detailBits.join(' · ')}
                     </p>
                   )}
                 </div>

@@ -77,6 +77,13 @@ export interface DreamMetaData {
   states: string[];
 }
 
+export interface JournalEntrySection {
+  technique: JournalTechniqueId;
+  prompts: PromptAnswer[];
+  dbtCard?: DbtCardData;
+  dream?: DreamMetaData;
+}
+
 export interface JournalEntry {
   id: string;
   date: string; // Local YYYY-MM-DD (data do registro ou dia retroativo escolhido)
@@ -91,6 +98,7 @@ export interface JournalEntry {
   prompts: PromptAnswer[];
   dbtCard?: DbtCardData;
   dream?: DreamMetaData;
+  sections?: JournalEntrySection[];
 }
 
 export interface MeditationSession {

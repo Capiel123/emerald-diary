@@ -1,4 +1,5 @@
 import type { SoundscapePresetId } from '../types';
+import { getSharedAudioContext } from './chime';
 
 export interface SoundscapePresetInfo {
   id: SoundscapePresetId;
@@ -42,6 +43,7 @@ class EmeraldSoundscape {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private duckGain: GainNode | null = null;
+  private duckFilter: BiquadFilterNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private activeNodes: ActiveNodes | null = null;
   private activeTimers: number[] = [];
@@ -52,37 +54,52 @@ class EmeraldSoundscape {
   private targetVolume = 0.42;
   private isDucked = false;
 
+  private anchorParam(param: AudioParam, now: number): void {
+    const extended = param as AudioParam & { cancelAndHoldAtTime?: (t: number) => void };
+    if (typeof extended.cancelAndHoldAtTime === 'function') {
+      extended.cancelAndHoldAtTime(now);
+    } else {
+      const current = param.value;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(current, now);
+    }
+  }
+
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return null;
+    const shared = getSharedAudioContext();
+    if (!shared) return null;
+    this.ctx = shared;
 
-    if (!this.ctx) {
-      this.ctx = new AudioCtx();
-      this.duckGain = this.ctx.createGain();
-      this.duckGain.gain.value = 1;
-
-      this.compressor = this.ctx.createDynamicsCompressor();
+    if (!this.masterGain) {
+      this.compressor = shared.createDynamicsCompressor();
       this.compressor.threshold.value = -16;
       this.compressor.ratio.value = 3;
       this.compressor.knee.value = 18;
       this.compressor.attack.value = 0.01;
       this.compressor.release.value = 0.25;
 
-      this.masterGain = this.ctx.createGain();
+      this.duckGain = shared.createGain();
+      this.duckGain.gain.value = this.isDucked ? 0.42 : 1;
+
+      this.duckFilter = shared.createBiquadFilter();
+      this.duckFilter.type = 'lowpass';
+      this.duckFilter.frequency.value = this.isDucked ? 2400 : 20000;
+      this.duckFilter.Q.value = 0.5;
+
+      this.masterGain = shared.createGain();
       this.masterGain.gain.value = 0.0001;
 
-      this.duckGain.connect(this.compressor);
-      this.compressor.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
+      // Chain: preset -> compressor -> duckGain -> duckFilter -> masterGain -> destination
+      this.compressor.connect(this.duckGain);
+      this.duckGain.connect(this.duckFilter);
+      this.duckFilter.connect(this.masterGain);
+      this.masterGain.connect(shared.destination);
     }
 
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => undefined);
+    if (shared.state === 'suspended') {
+      shared.resume().catch(() => undefined);
     }
-    return this.ctx;
+    return shared;
   }
 
   private createPanner(ctx: AudioContext, pan: number): AudioNode {
@@ -810,7 +827,7 @@ class EmeraldSoundscape {
     }
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain || !this.duckGain) return;
+    if (!ctx || !this.masterGain || !this.compressor) return;
 
     if (this.isPlaying && this.currentPreset === preset) {
       this.setVolume(this.targetVolume);
@@ -823,13 +840,13 @@ class EmeraldSoundscape {
 
     this.activeNodes =
       preset === 'chuva'
-        ? this.buildChuvaGraph(ctx, this.duckGain)
+        ? this.buildChuvaGraph(ctx, this.compressor)
         : preset === 'marrom'
-          ? this.buildMarromGraph(ctx, this.duckGain)
-          : this.buildCavernaGraph(ctx, this.duckGain);
+          ? this.buildMarromGraph(ctx, this.compressor)
+          : this.buildCavernaGraph(ctx, this.compressor);
 
     const now = ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
+    this.anchorParam(this.masterGain.gain, now);
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
     this.masterGain.gain.exponentialRampToValueAtTime(
       Math.max(0.001, this.targetVolume),
@@ -848,7 +865,7 @@ class EmeraldSoundscape {
     }
 
     const now = this.ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
+    this.anchorParam(this.masterGain.gain, now);
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
     this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
 
@@ -870,18 +887,25 @@ class EmeraldSoundscape {
     this.targetVolume = Math.min(1, Math.max(0, volume));
     if (!this.isPlaying || !this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
+    this.anchorParam(this.masterGain.gain, now);
     this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.targetVolume), now, 0.12);
   }
 
-  /** Smoothly lowers ambient music while the guided meditation voice speaks. */
+  /** Smoothly lowers and warms ambient music while the guided meditation voice speaks. */
   public setDucked(ducked: boolean): void {
     if (this.isDucked === ducked) return;
     this.isDucked = ducked;
     if (!this.ctx || !this.duckGain) return;
     const now = this.ctx.currentTime;
-    this.duckGain.gain.cancelScheduledValues(now);
-    this.duckGain.gain.setTargetAtTime(ducked ? 0.28 : 1.0, now, ducked ? 0.2 : 0.75);
+    const tc = ducked ? 0.3 : 0.85;
+
+    this.anchorParam(this.duckGain.gain, now);
+    this.duckGain.gain.setTargetAtTime(ducked ? 0.42 : 1.0, now, tc);
+
+    if (this.duckFilter) {
+      this.anchorParam(this.duckFilter.frequency, now);
+      this.duckFilter.frequency.setTargetAtTime(ducked ? 2400 : 20000, now, tc);
+    }
   }
 }
 
